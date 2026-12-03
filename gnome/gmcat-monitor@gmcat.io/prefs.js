@@ -2,6 +2,7 @@
 const { Gtk, Gio, GdkPixbuf } = imports.gi;
 const ExtensionUtils = imports.misc.extensionUtils;
 const Me = ExtensionUtils.getCurrentExtension();
+const Launchers = Me.imports.launchers;
 const GTK4 = Gtk.get_major_version() >= 4;   // GNOME 40+ settings windows use GTK 4
 const put = (box, w) => GTK4 ? box.append(w) : box.add(w);
 
@@ -42,6 +43,9 @@ function buildPrefsWidget() {
     addSwitch('Numbers in the top bar', 'panel-numbers');
     addSwitch('Show on the desktop', 'show-desktop');
     addCombo('Desktop side', 'desktop-side', [['right', 'Right'], ['left', 'Left']]);
+    addSwitch('Start with computer', 'start-with-computer');
+    // the settings window also works while the monitor is closed, so keep the login file in step from here too
+    s.connect('changed::start-with-computer', () => Launchers.sync(s.get_boolean('start-with-computer')));
 
     const adj = new Gtk.Adjustment({ lower: 0.7, upper: 1.6, step_increment: 0.05 });
     s.bind('desktop-scale', adj, 'value', Gio.SettingsBindFlags.DEFAULT);

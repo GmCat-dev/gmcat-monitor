@@ -36,7 +36,7 @@
   }
   ids.forEach(function (k) { $(k).addEventListener(k === "scale" ? "input" : "change", save); });
   $("autostart").addEventListener("change", function () {
-    if (T) T.core.invoke("set_autostart", { on: $("autostart").checked }).then(function (on) { $("autostart").checked = on; say(on ? "I'll start when you sign in ✓" : "I won't start by myself ✓"); });
+    if (T) T.core.invoke("set_autostart", { on: $("autostart").checked }).then(function (on) { $("autostart").checked = on; say(on ? "I'll start with your computer ✓" : "I won't start by myself ✓"); });
   });
   document.addEventListener("click", function (ev) {
     var a = ev.target.closest("[data-url]"); if (!a) return; ev.preventDefault();

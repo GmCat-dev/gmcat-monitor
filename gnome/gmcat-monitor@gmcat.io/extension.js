@@ -12,6 +12,7 @@ const Util = imports.misc.util;
 const ModalDialog = imports.ui.modalDialog;
 const ExtensionUtils = imports.misc.extensionUtils;
 const Me = ExtensionUtils.getCurrentExtension();
+const Launchers = Me.imports.launchers;
 
 const HISTORY = 90;           // samples kept for the desktop graphs
 const MOOD_LINES = {
@@ -360,6 +361,10 @@ class GmCatMonitorIndicator extends PanelMenu.Button {
         const prefs = new PopupMenu.PopupMenuItem('Settings…');
         prefs.connect('activate', () => Util.spawn(['gnome-extensions', 'prefs', Me.uuid]));
         this.menu.addMenuItem(prefs);
+        this.menu.addMenuItem(new PopupMenu.PopupSeparatorMenuItem());
+        const close = new PopupMenu.PopupMenuItem('Close GmCat Monitor');
+        close.connect('activate', () => this._ext.closeMonitor());
+        this.menu.addMenuItem(close);
 
         this.menu.connect('open-state-changed', (_m, open) => { if (open) { this._fillApps(); this.refresh(); } });
     }
@@ -498,12 +503,28 @@ class GmCatMonitorDesktop extends St.BoxLayout {
 class Extension {
     enable() {
         this.settings = ExtensionUtils.getSettings();
+        // only the first start in this GNOME session counts as "at login" (not unlocking, not opening it from your apps)
+        const atLogin = !this._startedOnce && Launchers.shellJustStarted();
+        this._startedOnce = true;
+        Launchers.sync(this.settings.get_boolean('start-with-computer'));
+        if (atLogin && !this.settings.get_boolean('start-with-computer')) {
+            // "Start with computer" is off: step aside at login. "GmCat Monitor" in your apps opens it again.
+            this._dormant = true;
+            this._offId = GLib.idle_add(GLib.PRIORITY_DEFAULT, () => {
+                this._offId = 0;
+                Main.extensionManager.disableExtension(Me.uuid);
+                return GLib.SOURCE_REMOVE;
+            });
+            return;
+        }
+        this._dormant = false;
         this.stats = new Stats();
         this.mood = new MoodKeeper();
         this.stats.update();
         this._build();
         this._settingsId = this.settings.connect('changed', (_s, key) => {
-            if (key === 'refresh-seconds') this._startTimer();
+            if (key === 'start-with-computer') Launchers.sync(this.settings.get_boolean(key));
+            else if (key === 'refresh-seconds') this._startTimer();
             else this._build();
         });
         this._monId = Main.layoutManager.connect('monitors-changed', () => this._place());
@@ -512,6 +533,9 @@ class Extension {
     }
 
     disable() {
+        if (this._offId) { GLib.source_remove(this._offId); this._offId = 0; }
+        if (this._closeId) { GLib.source_remove(this._closeId); this._closeId = 0; }
+        if (this._dormant) { this._dormant = false; this.settings = null; return; }
         if (this._timer) { GLib.source_remove(this._timer); this._timer = 0; }
         if (this._settingsId) this.settings.disconnect(this._settingsId);
         if (this._monId) Main.layoutManager.disconnect(this._monId);
@@ -520,6 +544,19 @@ class Extension {
         if (this._swapDialog) { this._swapDialog.destroy(); this._swapDialog = null; }
         this._teardown();
         this.settings = null; this.stats = null; this.mood = null;
+    }
+
+    /* "Close GmCat Monitor": turn the whole monitor off (top bar + desktop) until it's opened again. */
+    closeMonitor() {
+        const auto = this.settings.get_boolean('start-with-computer');
+        this._closeId = GLib.idle_add(GLib.PRIORITY_DEFAULT, () => {
+            this._closeId = 0;
+            Main.notify('GmCat Monitor closed',
+                'Open it again any time: search for "GmCat Monitor" in your apps.' +
+                (auto ? ' It also starts again when you log in.' : ''));
+            Main.extensionManager.disableExtension(Me.uuid);
+            return GLib.SOURCE_REMOVE;
+        });
     }
 
     openClearSwap() {

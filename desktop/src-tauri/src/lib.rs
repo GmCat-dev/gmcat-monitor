@@ -227,7 +227,7 @@ fn build_tray(app: &AppHandle, set: &Settings) -> tauri::Result<Ui> {
     let look = CheckMenuItem::with_id(app, "look", "GmCat look (mood cat)", true, set.theme == "gmcat", None::<&str>)?;
     let desk = CheckMenuItem::with_id(app, "desk", "Show on the desktop", true, set.show_desktop, None::<&str>)?;
     let settings_i = MenuItem::with_id(app, "settings", "Settings…", true, None::<&str>)?;
-    let quit = MenuItem::with_id(app, "quit", "Quit GmCat Monitor", true, None::<&str>)?;
+    let quit = MenuItem::with_id(app, "quit", "Close GmCat Monitor", true, None::<&str>)?;
     let menu = Menu::with_items(app, &[
         &status, &PredefinedMenuItem::separator(app)?,
         &cpu, &mem, &swap, &PredefinedMenuItem::separator(app)?,
