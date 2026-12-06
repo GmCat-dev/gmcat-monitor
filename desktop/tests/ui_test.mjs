@@ -39,6 +39,18 @@ await pg.evaluate(p => window.gmRender(p), sample('happy', 'gmcat', { swapTotal:
 ok(await pg.evaluate(() => document.querySelectorAll('.val')[2].textContent) === '–', 'no swap shows a dash');
 await pg.evaluate(p => window.gmRender(p), sample('happy', 'gmcat', { settings: { ...sample('happy', 'gmcat').settings, scale: 0.7 } }));
 ok(await pg.evaluate(() => document.getElementById('panel').getBoundingClientRect().width) < 200, 'scale 0.7 shrinks the panel');
+// dragging: pressing the panel asks the app to move it, unless locked or pinned
+const press = async () => { await pg.mouse.move(150, 300); await pg.mouse.down(); await pg.mouse.up(); return pg.evaluate(() => window.gmDragAsked || 0); };
+const base = sample('happy', 'gmcat').settings;
+await pg.evaluate(p => window.gmRender(p), sample('happy', 'gmcat'));
+let n0 = await pg.evaluate(() => window.gmDragAsked || 0);
+ok(await press() === n0 + 1, 'press on the panel starts a drag');
+ok(await pg.evaluate(() => getComputedStyle(document.getElementById('panel')).cursor) === 'grab', 'grab hand on the panel');
+await pg.evaluate(p => window.gmRender(p), sample('happy', 'gmcat', { settings: { ...base, locked: true } }));
+n0 = await pg.evaluate(() => window.gmDragAsked || 0);
+ok(await press() === n0, 'locked panel does not drag');
+await pg.evaluate(p => window.gmRender(p), sample('happy', 'gmcat', { settings: { ...base, pinToWallpaper: true } }));
+ok(await press() === n0, 'pinned panel does not drag');
 // settings
 const sp = await b.newPage(); sp.on('pageerror', e => errs.push(e.message));
 await sp.setViewport({ width: 480, height: 760 });
@@ -51,6 +63,15 @@ for (const os of ['windows', 'macos']) {
   ok(s.welcome && s.theme === 'gmcat', `${os} welcome + theme`);
   ok(os === 'windows' ? (s.win && !s.mac && /tray/.test(s.where)) : (s.mac && !s.win && /menu bar/.test(s.where)), `${os} rows ${JSON.stringify(s)}`);
 }
+// lock switch + "Put back on the side" (only active once the panel was dragged)
+await sp.evaluate(p => window.gmFill({ payload: p, autostart: true, os: 'windows', version: '0.2.3' }), sample('happy', 'gmcat'));
+ok(await sp.evaluate(() => document.getElementById('putBack').disabled && !document.getElementById('locked').checked), 'put back off when not moved; unlocked by default');
+await sp.evaluate(p => window.gmFill({ payload: p, autostart: true, os: 'windows', version: '0.2.3' }),
+  sample('happy', 'gmcat', { settings: { ...sample('happy', 'gmcat').settings, pos: [200, 120], locked: true } }));
+ok(await sp.evaluate(() => !document.getElementById('putBack').disabled && document.getElementById('locked').checked), 'put back on after a drag; lock shows');
+await sp.click('#putBack');
+ok(await sp.evaluate(() => document.getElementById('putBack').disabled), 'put back clicked');
+await sp.screenshot({ path: `${out}/settings-drag.png`, fullPage: true });
 ok(errs.length === 0, 'page errors: ' + errs.join(' | '));
 await b.close();
 console.log(`${pass}/${pass + fail} passed`);

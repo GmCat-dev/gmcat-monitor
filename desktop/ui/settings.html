@@ -14,12 +14,14 @@
   <label class="row"><span>Show on the desktop</span><input type="checkbox" id="showDesktop" class="sw"></label>
   <label class="row"><span>Desktop side</span>
     <select id="side"><option value="right">Right</option><option value="left">Left</option></select></label>
+  <label class="row"><span>Lock desktop panel in place <small>(off: drag it anywhere)</small></span><input type="checkbox" id="locked" class="sw"></label>
+  <div class="row"><span>Moved the desktop panel?</span><button type="button" id="putBack" class="btn">Put back on the side</button></div>
   <label class="row"><span>Desktop panel size <small id="scaleV"></small></span><input type="range" id="scale" min="0.7" max="1.6" step="0.05"></label>
   <label class="row"><span>Update every</span>
     <select id="refreshSeconds"><option value="1">1 second</option><option value="2">2 seconds</option><option value="3">3 seconds</option><option value="5">5 seconds</option><option value="10">10 seconds</option></select></label>
   <label class="row mac-only" hidden><span>Numbers in the menu bar</span><input type="checkbox" id="trayNumbers" class="sw"></label>
   <label class="row"><span>Start with computer</span><input type="checkbox" id="autostart" class="sw"></label>
-  <label class="row win-only" hidden><span>Pin into the wallpaper <small>(experimental: stays visible after “Show desktop”)</small></span><input type="checkbox" id="pinToWallpaper" class="sw"></label>
+  <label class="row win-only" hidden><span>Pin into the wallpaper <small>(experimental: stays visible after “Show desktop”; can't be dragged while pinned)</small></span><input type="checkbox" id="pinToWallpaper" class="sw"></label>
 </main>
 <footer>
   <p id="saved" class="saved" aria-live="polite"></p>

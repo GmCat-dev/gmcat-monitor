@@ -407,7 +407,7 @@ class GmCatMonitorDesktop extends St.BoxLayout {
     _init(ext) {
         const themed = ext.settings.get_string('theme') === 'gmcat';
         const k = ext.settings.get_double('desktop-scale');
-        super._init({ vertical: true, reactive: false, style_class: `gmm-desk ${themed ? 'gmm-gmcat' : 'gmm-plain'}` });
+        super._init({ vertical: true, reactive: !ext.settings.get_boolean('desktop-locked'), track_hover: false, style_class: `gmm-desk ${themed ? 'gmm-gmcat' : 'gmm-plain'}` });
         this._ext = ext; this._k = k; this._themed = themed;
         const px = v => Math.round(v * k);
         this.width = px(290);
@@ -525,6 +525,8 @@ class Extension {
         this._settingsId = this.settings.connect('changed', (_s, key) => {
             if (key === 'start-with-computer') Launchers.sync(this.settings.get_boolean(key));
             else if (key === 'refresh-seconds') this._startTimer();
+            else if (key === 'desktop-x' || key === 'desktop-y') { if (!this._dragging) this._place(); }
+            else if (key === 'desktop-locked') { if (this._desk) this._desk.reactive = !this.settings.get_boolean(key); }
             else this._build();
         });
         this._monId = Main.layoutManager.connect('monitors-changed', () => this._place());
@@ -615,7 +617,57 @@ class Extension {
         }
     }
 
+    /* Drag the desktop panel anywhere: press on it, move, let go. The spot is remembered.
+     * The panel only takes clicks inside its own box; the rest of the desktop is untouched. */
+    _dragStart(ev) {
+        if (!this._desk || ev.get_button() !== 1 || this.settings.get_boolean('desktop-locked')) return Clutter.EVENT_PROPAGATE;
+        const [sx, sy] = ev.get_coords();
+        this._dragOff = [sx - this._desk.x, sy - this._desk.y];
+        this._dragging = true;
+        this._dragEv = global.stage.connect('captured-event', (_s, e) => {
+            const t = e.type();
+            if (t === Clutter.EventType.MOTION) {
+                const [x, y] = e.get_coords();
+                this._desk.set_position(Math.round(x - this._dragOff[0]), Math.round(y - this._dragOff[1]));
+                return Clutter.EVENT_STOP;
+            }
+            if (t === Clutter.EventType.BUTTON_RELEASE) { this._dragEnd(); return Clutter.EVENT_STOP; }
+            return Clutter.EVENT_PROPAGATE;
+        });
+        return Clutter.EVENT_STOP;
+    }
+
+    _dragEnd() {
+        if (this._dragEv) { global.stage.disconnect(this._dragEv); this._dragEv = 0; }
+        if (!this._dragging) return;
+        const d = this._desk;
+        if (d) {
+            const [x, y] = this._clampToScreen(d.x, d.y);
+            d.set_position(x, y);
+            this.settings.set_int('desktop-x', x);
+            this.settings.set_int('desktop-y', y);
+        }
+        this._dragging = false;
+    }
+
+    /* keep at least part of the panel on a screen, so it can always be grabbed again */
+    _clampToScreen(x, y) {
+        const d = this._desk;
+        const keep = 80;
+        const mons = Main.layoutManager.monitors;
+        let best = null, bestDist = Infinity;
+        for (let i = 0; i < mons.length; i++) {
+            const wa = Main.layoutManager.getWorkAreaForMonitor(i);
+            const cx = Math.min(Math.max(x, wa.x - d.width + keep), wa.x + wa.width - keep);
+            const cy = Math.min(Math.max(y, wa.y), wa.y + wa.height - keep);
+            const dist = Math.abs(cx - x) + Math.abs(cy - y);
+            if (dist < bestDist) { bestDist = dist; best = [Math.round(cx), Math.round(cy)]; }
+        }
+        return best || [x, y];
+    }
+
     _teardown() {
+        this._dragEnd();
         if (this._indicator) { this._indicator.destroy(); this._indicator = null; }
         if (this._desk) { this._desk.destroy(); this._desk = null; }
     }
@@ -631,6 +683,7 @@ class Extension {
             this._desk = new DesktopPanel(this);
             Main.layoutManager._backgroundGroup.add_child(this._desk);
             this._desk.connect('notify::height', () => this._place());
+            this._desk.connect('button-press-event', (_a, ev) => this._dragStart(ev));
             this._desk.refresh();
             this._place();
         }
@@ -644,6 +697,12 @@ class Extension {
         const mon = Main.layoutManager.primaryIndex;
         const wa = Main.layoutManager.getWorkAreaForMonitor(mon);
         const k = this.settings.get_double('desktop-scale');
+        const dx = this.settings.get_int('desktop-x'), dy = this.settings.get_int('desktop-y');
+        if (dx >= 0 && dy >= 0) {                         // dragged somewhere: stay there
+            const [x, y] = this._clampToScreen(dx, dy);
+            d.set_position(x, y);
+            return;
+        }
         const margin = Math.round(28 * k);
         const [, natH] = d.get_preferred_height(d.width);
         const x = this.settings.get_string('desktop-side') === 'left'

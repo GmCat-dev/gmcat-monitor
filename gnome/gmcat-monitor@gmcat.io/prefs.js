@@ -43,6 +43,12 @@ function buildPrefsWidget() {
     addSwitch('Numbers in the top bar', 'panel-numbers');
     addSwitch('Show on the desktop', 'show-desktop');
     addCombo('Desktop side', 'desktop-side', [['right', 'Right'], ['left', 'Left']]);
+    // picking a side puts a dragged panel back on that side
+    s.connect('changed::desktop-side', () => { s.set_int('desktop-x', -1); s.set_int('desktop-y', -1); });
+    addSwitch('Lock desktop panel in place', 'desktop-locked');
+    const back = new Gtk.Button({ label: 'Put back on the side', halign: Gtk.Align.END, visible: true });
+    back.connect('clicked', () => { s.set_int('desktop-x', -1); s.set_int('desktop-y', -1); });
+    grid.attach(label('Moved the desktop panel? (drag it anywhere)'), 0, row, 1, 1); grid.attach(back, 1, row++, 1, 1);
     addSwitch('Start with computer', 'start-with-computer');
     // the settings window also works while the monitor is closed, so keep the login file in step from here too
     s.connect('changed::start-with-computer', () => Launchers.sync(s.get_boolean('start-with-computer')));

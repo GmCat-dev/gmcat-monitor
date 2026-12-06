@@ -13,12 +13,14 @@ pub struct Settings {
     pub tray_numbers: bool,     // Mac menu bar text / tooltip detail
     pub pin_to_wallpaper: bool, // Windows only, experimental
     pub welcomed: bool,
+    pub locked: bool,           // desktop panel can't be dragged
+    pub pos: Option<(i32, i32)>,// where the panel was dragged to (screen pixels); None = use the side
 }
 
 impl Default for Settings {
     fn default() -> Self {
         Settings { theme: "gmcat".into(), show_desktop: true, side: "right".into(), scale: 1.0, refresh_seconds: 2,
-                   tray_numbers: true, pin_to_wallpaper: false, welcomed: false }
+                   tray_numbers: true, pin_to_wallpaper: false, welcomed: false, locked: false, pos: None }
     }
 }
 

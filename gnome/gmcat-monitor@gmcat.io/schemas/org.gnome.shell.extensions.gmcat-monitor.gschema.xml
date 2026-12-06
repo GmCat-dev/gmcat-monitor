@@ -14,6 +14,9 @@
       <default>'right'</default>
       <summary>Which side of the desktop</summary>
     </key>
+    <key name="desktop-x" type="i"><default>-1</default><summary>Where the desktop panel was dragged to (left edge, -1 = use the side)</summary></key>
+    <key name="desktop-y" type="i"><default>-1</default><summary>Where the desktop panel was dragged to (top edge, -1 = use the side)</summary></key>
+    <key name="desktop-locked" type="b"><default>false</default><summary>Lock the desktop panel in place (no dragging)</summary></key>
     <key name="desktop-scale" type="d"><range min="0.7" max="1.6"/><default>1.0</default><summary>Desktop panel size</summary></key>
     <key name="start-with-computer" type="b"><default>true</default><summary>Start with computer (show at login)</summary></key>
     <key name="refresh-seconds" type="i"><range min="1" max="10"/><default>2</default><summary>Seconds between updates</summary></key>

@@ -59,6 +59,12 @@ Tests: `rustc --edition 2021 --test desktop/src-tauri/src/mood.rs -o mood-test &
 
 A new mood has to hold for two updates before the cat changes, so she doesn't flicker.
 
+## Move the desktop panel
+
+Press anywhere on the desktop panel and drag it where you like; it stays there, also after a restart.
+Settings has **Lock desktop panel in place** (then clicks go straight through to your desktop) and
+**Put back on the side**. Picking a side also puts it back. On Windows, a panel pinned into the wallpaper can't be dragged.
+
 ## Clear swap (Linux top bar)
 
 Top-bar menu > **Clear swap…** opens a dialog that shows how much is in swap and how much memory is free, and

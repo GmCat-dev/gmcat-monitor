@@ -5,5 +5,5 @@
   "shell-version": ["3.36", "42"],
   "settings-schema": "org.gnome.shell.extensions.gmcat-monitor",
   "url": "https://gmcat.io",
-  "version": 4
+  "version": 5
 }

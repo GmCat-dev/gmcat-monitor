@@ -4,7 +4,7 @@
   var ACCENT = { sleepy: "#8f93b8", happy: "#b8bde8", busy: "#7fb6ff", stressed: "#f2c14e", overload: "#ef5b5b", swapping: "#8fdc5a" };
   var HISTORY = 90;
   var panel = document.getElementById("panel"), cat = document.getElementById("cat"), line = document.getElementById("line");
-  var shownMood = "happy";
+  var shownMood = "happy", movable = false;
   function level(p) { return p < 60 ? [95, 209, 104] : p < 80 ? [242, 193, 78] : p < 92 ? [240, 138, 75] : [239, 91, 91]; }
   function rgb(c, a) { return "rgba(" + c[0] + "," + c[1] + "," + c[2] + "," + (a == null ? 1 : a) + ")"; }
   function gb(b) { return (b / 1073741824).toFixed(1); }
@@ -42,7 +42,8 @@
 
   function render(p) {
     var s = p.settings, themed = s.theme === "gmcat";
-    panel.className = "panel " + (themed ? "gmcat" : "plain");
+    movable = !s.locked && !s.pinToWallpaper;
+    panel.className = "panel " + (themed ? "gmcat" : "plain") + (movable ? " movable" : "");
     panel.style.setProperty("--k", s.scale);
     panel.style.setProperty("--accent", ACCENT[p.mood] || ACCENT.happy);
     panel.hidden = false;
@@ -62,6 +63,13 @@
   window.gmRender = render; // used by the browser test page
 
   var T = window.__TAURI__;
+  // press anywhere on the panel and drag to move it; the app remembers where it lands
+  document.addEventListener("mousedown", function (ev) {
+    if (ev.button !== 0 || !movable) return;
+    ev.preventDefault();
+    window.gmDragAsked = (window.gmDragAsked || 0) + 1; // read by the browser test
+    if (T) T.core.invoke("start_drag");
+  });
   if (T) {
     T.core.invoke("get_state").then(function (st) { render(st.payload); });
     T.event.listen("stats", function (ev) { render(ev.payload); });

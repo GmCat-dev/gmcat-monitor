@@ -2,7 +2,7 @@
 (function () {
   "use strict";
   var T = window.__TAURI__;
-  var ids = ["theme", "showDesktop", "side", "scale", "refreshSeconds", "trayNumbers", "pinToWallpaper"];
+  var ids = ["theme", "showDesktop", "side", "scale", "refreshSeconds", "trayNumbers", "pinToWallpaper", "locked"];
   var cur = null, savedTimer = 0;
   function $(id) { return document.getElementById(id); }
   function say(t) { $("saved").textContent = t; clearTimeout(savedTimer); savedTimer = setTimeout(function () { $("saved").textContent = ""; }, 1500); }
@@ -10,6 +10,7 @@
     cur = set;
     ids.forEach(function (k) { var el = $(k); if (el.type === "checkbox") el.checked = !!cur[k]; else el.value = String(cur[k]); });
     $("scaleV").textContent = Math.round(cur.scale * 100) + "%";
+    $("putBack").disabled = !cur.pos;
   }
   function fill(st) {
     controls(st.payload.settings);
@@ -34,6 +35,11 @@
     $("scaleV").textContent = Math.round(cur.scale * 100) + "%";
     if (T) T.core.invoke("save_settings", { settings: next }).then(function () { say("Saved ✓"); });
   }
+  $("putBack").addEventListener("click", function () {
+    cur = Object.assign({}, cur, { pos: null });
+    $("putBack").disabled = true;
+    if (T) T.core.invoke("save_settings", { settings: cur }).then(function () { say("Back on the " + cur.side + " side ✓"); });
+  });
   ids.forEach(function (k) { $(k).addEventListener(k === "scale" ? "input" : "change", save); });
   $("autostart").addEventListener("change", function () {
     if (T) T.core.invoke("set_autostart", { on: $("autostart").checked }).then(function (on) { $("autostart").checked = on; say(on ? "I'll start with your computer ✓" : "I won't start by myself ✓"); });

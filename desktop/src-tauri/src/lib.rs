@@ -18,7 +18,7 @@ use std::time::{Duration, Instant};
 use tauri::image::Image;
 use tauri::menu::{CheckMenuItem, Menu, MenuItem, PredefinedMenuItem, Submenu};
 use tauri::tray::{TrayIcon, TrayIconBuilder};
-use tauri::{AppHandle, Emitter, Manager, PhysicalPosition, PhysicalSize, RunEvent, WebviewUrl, WebviewWindowBuilder, Wry};
+use tauri::{AppHandle, Emitter, Manager, PhysicalPosition, PhysicalSize, RunEvent, WebviewUrl, WebviewWindow, WebviewWindowBuilder, WindowEvent, Wry};
 use tauri_plugin_autostart::{MacosLauncher, ManagerExt};
 
 /// Handles to the tray and its menu lines (cheap to clone; never call them while holding the Shared lock).
@@ -39,6 +39,8 @@ struct Shared {
     path: PathBuf,
     last: Snapshot,
     mood: Mood,
+    dragging: bool, // the person is dragging the desktop panel: remember where it lands
+    dirty: bool,    // settings changed by a drag, saved on the next tick
 }
 
 type St = Arc<Mutex<Shared>>;
@@ -117,11 +119,48 @@ fn place_panel(app: &AppHandle, set: &Settings) {
     let width = (300.0 * k * sf).round() as u32;
     let height = ((720.0 * k * sf).round() as u32).min(wa.size.height);
     let margin = (24.0 * k * sf).round() as i32;
-    let x = if set.side == "left" { wa.position.x + margin } else { wa.position.x + wa.size.width as i32 - width as i32 - margin };
-    let y = wa.position.y + (wa.size.height as i32 - height as i32) / 2;
+    let (x, y) = match set.pos {
+        Some((px, py)) => keep_on_screen(&w, px, py, width),
+        None => {
+            let x = if set.side == "left" { wa.position.x + margin } else { wa.position.x + wa.size.width as i32 - width as i32 - margin };
+            (x, wa.position.y + (wa.size.height as i32 - height as i32) / 2)
+        }
+    };
     let _ = w.set_size(PhysicalSize::new(width, height));
     let _ = w.set_position(PhysicalPosition::new(x, y));
 }
+
+/// A dragged panel keeps at least a strip on some screen, so it can always be grabbed again
+/// (also after a screen is unplugged).
+fn keep_on_screen(w: &WebviewWindow, x: i32, y: i32, width: u32) -> (i32, i32) {
+    let keep = 80;
+    let mut best: Option<((i32, i32), i64)> = None;
+    for m in w.available_monitors().unwrap_or_default() {
+        let wa = m.work_area();
+        let (l, t) = (wa.position.x, wa.position.y);
+        let (r, b) = (l + wa.size.width as i32, t + wa.size.height as i32);
+        let cx = x.max(l - width as i32 + keep).min(r - keep);
+        let cy = y.max(t).min(b - keep);
+        let d = (cx - x).abs() as i64 + (cy - y).abs() as i64;
+        if best.map_or(true, |(_, bd)| d < bd) { best = Some(((cx, cy), d)); }
+    }
+    best.map(|(p, _)| p).unwrap_or((x, y))
+}
+
+/// The panel asks for this when it's pressed: the system moves the window with the mouse.
+#[tauri::command]
+fn start_drag(app: AppHandle, window: WebviewWindow) {
+    if window.label() != "panel" { return; }
+    {
+        let st = app.state::<St>();
+        let mut s = st.lock().unwrap();
+        if s.settings.locked || pinned(&s.settings) { return; }
+        s.dragging = true;
+    }
+    let _ = window.start_dragging();
+}
+
+fn pinned(set: &Settings) -> bool { cfg!(windows) && set.pin_to_wallpaper }
 
 fn ensure_panel(app: &AppHandle, set: &Settings) {
     let existing = app.get_webview_window("panel");
@@ -142,12 +181,22 @@ fn ensure_panel(app: &AppHandle, set: &Settings) {
             .visible(false)
             .build();
         let Ok(w) = built else { return };
-        let _ = w.set_ignore_cursor_events(true);
+        let h = app.clone();
+        w.on_window_event(move |ev| {
+            if let WindowEvent::Moved(p) = ev {
+                let st = h.state::<St>();
+                let mut s = st.lock().unwrap();
+                if s.dragging { s.settings.pos = Some((p.x, p.y)); s.dirty = true; }
+            }
+        });
         #[cfg(windows)]
         if set.pin_to_wallpaper {
             if let Ok(h) = w.hwnd() { pin::pin_to_wallpaper(h.0 as isize); }
         }
     }
+    // clicks go through to the desktop when the panel is locked (or pinned into the wallpaper)
+    if let Some(w) = app.get_webview_window("panel") { let _ = w.set_ignore_cursor_events(set.locked || pinned(set)); }
+    { app.state::<St>().lock().unwrap().dragging = false; } // our own move below isn't a drag
     place_panel(app, set);
     if let Some(w) = app.get_webview_window("panel") { let _ = w.show(); }
 }
@@ -175,11 +224,17 @@ fn apply_settings(app: &AppHandle, new: Settings) {
     let (old, snap, mood) = {
         let mut s = st.lock().unwrap();
         let old = s.settings.clone();
+        let mut new = new;
+        // the Settings window may only clear a dragged spot ("Put back on the side"), never move it:
+        // its copy can be a few seconds old while the panel is being dragged
+        if new.pos.is_some() { new.pos = old.pos; }
+        if new.side != old.side { new.pos = None; }  // picking a side puts a dragged panel back on that side
         s.settings = new.clone().clean();
+        s.dirty = false;
         s.settings.save(&s.path);
         (old, s.last.clone(), s.mood)
     };
-    let new = new.clean();
+    let new = { app.state::<St>().lock().unwrap().settings.clone() };
     if let Some(ui) = app.state::<UiState>().0.lock().unwrap().clone() {
         let _ = ui.look.set_checked(new.theme == "gmcat");
         let _ = ui.desk.set_checked(new.show_desktop);
@@ -302,6 +357,7 @@ fn start_ticker(app: AppHandle) {
                 let mut s = st.lock().unwrap();
                 s.last = snap;
                 s.mood = mood;
+                if s.dirty { s.settings.save(&s.path); s.dirty = false; }
                 (payload(&s), s.settings.refresh_seconds)
             };
             let _ = app.emit("stats", &p);
@@ -318,7 +374,7 @@ pub fn run() {
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| open_settings(app, false)))
         .plugin(tauri_plugin_autostart::init(MacosLauncher::LaunchAgent, Some(vec!["--autostart"])))
         .plugin(tauri_plugin_opener::init())
-        .invoke_handler(tauri::generate_handler![get_state, save_settings, set_autostart])
+        .invoke_handler(tauri::generate_handler![get_state, save_settings, set_autostart, start_drag])
         .setup(|app| {
             #[cfg(target_os = "macos")]
             app.set_activation_policy(tauri::ActivationPolicy::Accessory);
@@ -330,7 +386,7 @@ pub fn run() {
                 set.save(&path);
                 let _ = app.autolaunch().enable(); // start at sign-in by default; the welcome screen says so and has a switch
             }
-            app.manage::<St>(Arc::new(Mutex::new(Shared { settings: set.clone(), path, last: Snapshot::default(), mood: Mood::Happy })));
+            app.manage::<St>(Arc::new(Mutex::new(Shared { settings: set.clone(), path, last: Snapshot::default(), mood: Mood::Happy, dragging: false, dirty: false })));
             let ui = build_tray(app.handle(), &set)?;
             app.manage(UiState(Mutex::new(Some(ui))));
             ensure_panel(app.handle(), &set);

@@ -12,6 +12,9 @@ body { display: flex; align-items: center; justify-content: center; font-family:
 .val { font-size: calc(26px * var(--k)); font-weight: 800; font-variant-numeric: tabular-nums; }
 .sub { margin: 0; font-size: calc(13px * var(--k)); color: rgba(255,255,255,.72); }
 canvas { width: 100%; height: calc(44px * var(--k)); display: block; }
+/* draggable: a hand when it can be moved */
+.movable { cursor: grab; }
+.movable:active { cursor: grabbing; }
 /* GmCat look: chunky pixel frame, accent follows her mood */
 .gmcat { background: rgba(34,25,46,.82); border: 3px solid var(--accent, #b8bde8); border-radius: 2px; font-family: "Cascadia Mono", "Consolas", "Menlo", "Ubuntu Mono", monospace; }
 .gmcat .card { background: rgba(61,44,76,.86); border: 2px solid rgba(255,255,255,.10); border-radius: 2px; }
