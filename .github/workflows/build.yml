@@ -95,6 +95,7 @@ jobs:
   installer-look:
     # Opens the real Windows installer and screenshots each page (GmCat installer kit check before a release).
     needs: desktop
+    if: ${{ always() }}   # the Windows build is enough; don't wait for the Mac one
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
