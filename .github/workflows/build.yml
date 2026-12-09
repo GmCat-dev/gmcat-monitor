@@ -91,6 +91,23 @@ jobs:
       - uses: actions/upload-artifact@v4
         with: { name: "${{ matrix.name }}", path: out/* }
 
+
+  installer-look:
+    # Opens the real Windows installer and screenshots each page (GmCat installer kit check before a release).
+    needs: desktop
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: windows, path: win }
+      - name: Screenshot the installer pages
+        shell: pwsh
+        run: |
+          $exe = Get-ChildItem win -Filter *.exe | Select-Object -First 1
+          pwsh .github/scripts/shot-installer.ps1 -Exe $exe.FullName -Out installer-shots -Pages 7
+      - uses: actions/upload-artifact@v4
+        with: { name: installer-shots, path: installer-shots/* }
+
   android:
     needs: test
     runs-on: ubuntu-22.04

@@ -1,7 +1,7 @@
 {
   "$schema": "../node_modules/@tauri-apps/cli/config.schema.json",
   "productName": "GmCat Monitor",
-  "version": "0.2.3",
+  "version": "0.2.4",
   "identifier": "io.gmcat.monitor",
   "build": {
     "frontendDist": "../ui"
@@ -38,7 +38,10 @@
     "licenseFile": "../../LICENSE",
     "windows": {
       "nsis": {
-        "installMode": "currentUser"
+        "installMode": "currentUser",
+        "installerIcon": "windows-kit/gmcat-setup.ico",
+        "headerImage": "windows-kit/wizard-header.bmp",
+        "sidebarImage": "windows-kit/wizard-side.bmp"
       }
     }
   }
