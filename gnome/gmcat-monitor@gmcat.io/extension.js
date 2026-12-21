@@ -13,6 +13,7 @@ const ModalDialog = imports.ui.modalDialog;
 const ExtensionUtils = imports.misc.extensionUtils;
 const Me = ExtensionUtils.getCurrentExtension();
 const Launchers = Me.imports.launchers;
+const Drives = Me.imports.drives;
 
 const HISTORY = 90;           // samples kept for the desktop graphs
 const MOOD_LINES = {
@@ -437,6 +438,75 @@ class GmCatMonitorDesktop extends St.BoxLayout {
             this.add_child(card);
             this._cards[key] = { v, sub, graph };
         }
+        // drive cards (used and free space) under Swap, when "Show drives" is on
+        this._px = px;
+        this._driveBox = new St.BoxLayout({ vertical: true, style: `spacing: ${px(10)}px;` });
+        this.add_child(this._driveBox);
+        this._driveKey = '';
+        this._drives = [];
+        this.refreshDrives();
+    }
+
+    refreshDrives() {
+        const ext = this._ext, px = this._px;
+        const list = ext.settings.get_boolean('show-drives') ? ext.drives.cards : [];
+        const key = list.map(d => `${d.id}|${d.name}`).join('\n');
+        if (key !== this._driveKey) {
+            this._driveKey = key;
+            this._driveBox.destroy_all_children();
+            this._drives = list.map(() => {
+                const card = new St.BoxLayout({ vertical: true, style_class: 'gmm-card', style: `padding: ${px(8)}px ${px(10)}px; spacing: ${px(3)}px;` });
+                const top = new St.BoxLayout();
+                const n = new St.Label({ style_class: 'gmm-card-name', style: `font-size: ${px(15)}px;`, y_align: Clutter.ActorAlign.END });
+                n.clutter_text.ellipsize = 3; // Pango.EllipsizeMode.END
+                const v = new St.Label({ style_class: 'gmm-card-value', style: `font-size: ${px(26)}px;`, x_expand: true, x_align: Clutter.ActorAlign.END });
+                top.add_child(n); top.add_child(v);
+                const bar = new St.DrawingArea({ height: px(14), x_expand: true, style: `margin: ${px(4)}px 0 ${px(2)}px 0;` });
+                const sub = new St.Label({ style_class: 'gmm-card-sub', style: `font-size: ${px(13)}px;` });
+                const it = { card, n, v, bar, sub, pct: 0 };
+                bar.connect('repaint', a => this._paintBar(a, it.pct));
+                card.add_child(top); card.add_child(bar); card.add_child(sub);
+                this._driveBox.add_child(card);
+                return it;
+            });
+        }
+        list.forEach((d, i) => {
+            const it = this._drives[i];
+            it.n.text = d.name;
+            it.pct = d.present ? d.pct : 0;
+            it.card.opacity = d.present ? 255 : 150;
+            it.v.text = d.present ? `${Math.round(d.pct)}%` : '–';
+            const [r, g, b] = levelColor(d.pct || 0);
+            it.v.set_style(`font-size: ${px(26)}px;` + (d.present ? `color: rgb(${Math.round(r * 255)},${Math.round(g * 255)},${Math.round(b * 255)});` : ''));
+            it.sub.text = d.present ? `${Drives.sizeText(d.free)} free of ${Drives.sizeText(d.total)}` : 'Not plugged in';
+            it.bar.queue_repaint();
+        });
+        this._driveBox.visible = list.length > 0;
+    }
+
+    _paintBar(area, pct) {
+        const cr = area.get_context();
+        const [w, h] = area.get_surface_size();
+        const [r, g, b] = levelColor(pct);
+        if (this._themed) {
+            // chunky pixel blocks, GmCat style
+            const n = 20, gap = 2, bw = (w - gap * (n - 1)) / n, on = pct > 0 ? Math.max(1, Math.round(n * pct / 100)) : 0;
+            for (let i = 0; i < n; i++) {
+                if (i < on) cr.setSourceRGBA(r, g, b, 0.9); else cr.setSourceRGBA(1, 1, 1, 0.10);
+                cr.rectangle(Math.round(i * (bw + gap)), 0, Math.max(1, Math.round(bw)), h); cr.fill();
+            }
+        } else {
+            const rad = h / 2;
+            const pill = (x, wd) => {
+                cr.newPath();
+                cr.arc(x + rad, rad, rad, Math.PI / 2, 3 * Math.PI / 2);
+                cr.arc(x + wd - rad, rad, rad, -Math.PI / 2, Math.PI / 2);
+                cr.closePath();
+            };
+            cr.setSourceRGBA(1, 1, 1, 0.12); pill(0, w); cr.fill();
+            if (pct > 0) { cr.setSourceRGBA(r, g, b, 0.95); pill(0, Math.max(h, w * pct / 100)); cr.fill(); }
+        }
+        cr.$dispose();
     }
 
     _paintGraph(area, key) {
@@ -520,14 +590,19 @@ class Extension {
         this._dormant = false;
         this.stats = new Stats();
         this.mood = new MoodKeeper();
+        this.drives = new Drives.Watcher(() => { if (this._desk) this._desk.refreshDrives(); });
         this.stats.update();
         this._build();
+        this._updateDrives(true);
         this._settingsId = this.settings.connect('changed', (_s, key) => {
             if (key === 'start-with-computer') Launchers.sync(this.settings.get_boolean(key));
             else if (key === 'refresh-seconds') this._startTimer();
             else if (key === 'desktop-x' || key === 'desktop-y') { if (!this._dragging) this._place(); }
             else if (key === 'desktop-locked') { if (this._desk) this._desk.reactive = !this.settings.get_boolean(key); }
-            else this._build();
+            else {
+                this._build();
+                if (key === 'show-drives' || key === 'drives') this._updateDrives(true);
+            }
         });
         this._monId = Main.layoutManager.connect('monitors-changed', () => this._place());
         this._waId = global.display.connect('workareas-changed', () => this._place());
@@ -545,7 +620,7 @@ class Extension {
         this._settingsId = this._monId = this._waId = 0;
         if (this._swapDialog) { this._swapDialog.destroy(); this._swapDialog = null; }
         this._teardown();
-        this.settings = null; this.stats = null; this.mood = null;
+        this.settings = null; this.stats = null; this.mood = null; this.drives = null;
     }
 
     /* "Close GmCat Monitor": turn the whole monitor off (top bar + desktop) until it's opened again. */
@@ -598,6 +673,11 @@ class Extension {
         });
     }
 
+    _updateDrives(force) {
+        if (this.drives && this._desk && this.settings.get_boolean('show-drives'))
+            this.drives.update(this.settings.get_strv('drives'), force);
+    }
+
     _startTimer() {
         if (this._timer) GLib.source_remove(this._timer);
         this._timer = GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT, this.settings.get_int('refresh-seconds'), () => {
@@ -612,6 +692,7 @@ class Extension {
             this.mood.judge(this.stats);
             if (this._indicator) this._indicator.refresh();
             if (this._desk) this._desk.refresh();
+            this._updateDrives(false);
         } catch (e) {
             logError(e, 'GmCat Monitor');
         }

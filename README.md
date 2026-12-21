@@ -4,6 +4,9 @@ See how hard your computer is working: processor, memory and swap, in your tray 
 desktop. A little GmCat changes mood as things get busy (napping, purring, working hard, sweaty, on fire, queasy),
 or pick the plain look.
 
+Optional: turn on **Show drives** in Settings and pick drives (inside or plugged in) to see how full each one is, under
+the other cards.
+
 **Download:** https://apps.gmcat.io/monitor/ · **Install help:** https://apps.gmcat.io/install-help/
 
 **Collects nothing.** GmCat Monitor never goes online. It only reads your computer's own numbers.

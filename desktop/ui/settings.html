@@ -17,12 +17,22 @@
   <label class="row"><span>Lock desktop panel in place <small>(off: drag it anywhere)</small></span><input type="checkbox" id="locked" class="sw"></label>
   <div class="row"><span>Moved the desktop panel?</span><button type="button" id="putBack" class="btn">Put back on the side</button></div>
   <label class="row"><span>Desktop panel size <small id="scaleV"></small></span><input type="range" id="scale" min="0.7" max="1.6" step="0.05"></label>
+  <label class="row"><span>Show drives on the desktop <small>(used and free space, under Swap)</small></span><input type="checkbox" id="showDrives" class="sw"></label>
+  <div class="row"><span>Which drives <small id="drivesPicked">Main drive</small></span><button type="button" id="pickDrives" class="btn">Choose drives…</button></div>
   <label class="row"><span>Update every</span>
     <select id="refreshSeconds"><option value="1">1 second</option><option value="2">2 seconds</option><option value="3">3 seconds</option><option value="5">5 seconds</option><option value="10">10 seconds</option></select></label>
   <label class="row mac-only" hidden><span>Numbers in the menu bar</span><input type="checkbox" id="trayNumbers" class="sw"></label>
   <label class="row"><span>Start with computer</span><input type="checkbox" id="autostart" class="sw"></label>
   <label class="row win-only" hidden><span>Pin into the wallpaper <small>(experimental: stays visible after “Show desktop”; can't be dragged while pinned)</small></span><input type="checkbox" id="pinToWallpaper" class="sw"></label>
 </main>
+<div id="drivesDlg" class="dlg" hidden role="dialog" aria-modal="true" aria-labelledby="drivesTitle">
+  <div class="dlg-box">
+    <h2 id="drivesTitle">Which drives?</h2>
+    <p class="dlg-hint">Tick the drives to show on the desktop. Plug in a USB drive and it shows up here.</p>
+    <div id="driveList" class="drive-list"></div>
+    <div class="dlg-foot"><button type="button" id="drivesRefresh" class="btn">Look again</button><button type="button" id="drivesDone" class="btn primary">Done</button></div>
+  </div>
+</div>
 <footer>
   <p id="saved" class="saved" aria-live="polite"></p>
   <p>Free and open source. Collects nothing, never goes online.<br>

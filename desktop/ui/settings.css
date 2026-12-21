@@ -24,3 +24,20 @@ footer a { color: var(--accent); }
 .btn { font: inherit; padding: 6px 12px; border-radius: 8px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); cursor: pointer; flex: none; }
 .btn:hover:not(:disabled) { border-color: var(--accent); }
 .btn:disabled { opacity: .5; cursor: default; }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 700; }
+/* in-page dialog: drive picker */
+.dlg { position: fixed; inset: 0; background: rgba(20,14,28,.55); display: flex; align-items: center; justify-content: center; padding: 18px; z-index: 10; }
+.dlg[hidden] { display: none; }
+.dlg-box { background: var(--panel); color: var(--ink); border: 2px solid var(--accent); border-radius: 14px; width: 100%; max-width: 420px; max-height: 100%; overflow: auto; padding: 16px 18px; box-shadow: 0 10px 30px rgba(0,0,0,.35); }
+.dlg-box h2 { margin: 0 0 4px; font-size: 18px; }
+.dlg-hint { margin: 0 0 10px; color: var(--muted); font-size: 13.5px; }
+.drive-list { display: flex; flex-direction: column; gap: 6px; }
+.drive-item { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; cursor: pointer; }
+.drive-item:hover { border-color: var(--accent); }
+.drive-item input { width: 20px; height: 20px; accent-color: var(--accent); flex: none; margin: 0; }
+.drive-item b { display: block; }
+.drive-item small { color: var(--muted); font-size: 12.5px; }
+.drive-item.away { opacity: .65; }
+.tag { display: inline-block; font-size: 11px; font-weight: 700; padding: 1px 6px; border-radius: 99px; background: var(--line); color: var(--ink); margin-left: 6px; vertical-align: 1px; }
+.dlg-foot { display: flex; justify-content: space-between; gap: 10px; margin-top: 14px; }
+.drive-empty { color: var(--muted); padding: 8px 0; }

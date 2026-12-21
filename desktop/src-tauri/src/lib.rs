@@ -2,6 +2,7 @@
 //! Tray / menu-bar cat + numbers, a desktop panel behind your windows, and a Settings window.
 //! Collects nothing and never goes online: it only reads this computer's own numbers.
 
+mod drives;
 mod mood;
 mod settings;
 mod stats;
@@ -45,6 +46,7 @@ struct Shared {
 
 type St = Arc<Mutex<Shared>>;
 struct UiState(Mutex<Option<Ui>>);
+struct Drv(Mutex<drives::DriveReader>);
 
 #[derive(Serialize, Clone)]
 #[serde(rename_all = "camelCase")]
@@ -117,7 +119,8 @@ fn place_panel(app: &AppHandle, set: &Settings) {
     let wa = mon.work_area();
     let k = set.scale;
     let width = (300.0 * k * sf).round() as u32;
-    let height = ((720.0 * k * sf).round() as u32).min(wa.size.height);
+    let cards = if set.show_drives { set.drives.len().max(1) as f64 } else { 0.0 };
+    let height = (((720.0 + 92.0 * cards) * k * sf).round() as u32).min(wa.size.height);
     let margin = (24.0 * k * sf).round() as i32;
     let (x, y) = match set.pos {
         Some((px, py)) => keep_on_screen(&w, px, py, width),
@@ -246,6 +249,9 @@ fn apply_settings(app: &AppHandle, new: Settings) {
         if let Some(w) = app.get_webview_window("panel") { let _ = w.destroy(); }
     }
     ensure_panel(app, &new);
+    // drive cards follow a new pick straight away, not on the next update
+    let drives = if new.show_drives { app.state::<Drv>().0.lock().unwrap().picked(&new.drives) } else { vec![] };
+    { st.lock().unwrap().last.drives = drives; }
     let p = { payload(&st.lock().unwrap()) };
     let _ = app.emit("stats", &p);
 }
@@ -260,6 +266,12 @@ fn get_state(app: AppHandle) -> serde_json::Value {
 #[tauri::command]
 async fn save_settings(app: AppHandle, settings: Settings) {
     apply_settings(&app, settings);
+}
+
+/// Every drive that can be picked in Settings (inside ones and plugged-in ones).
+#[tauri::command]
+fn list_drives(app: AppHandle) -> Vec<drives::Drive> {
+    app.state::<Drv>().0.lock().unwrap().all()
 }
 
 #[tauri::command]
@@ -348,7 +360,9 @@ fn start_ticker(app: AppHandle) {
         let mut last = Instant::now();
         std::thread::sleep(Duration::from_millis(400));
         loop {
-            let snap = stats.update();
+            let mut snap = stats.update();
+            let (show, picked) = { let s = app.state::<St>(); let s = s.lock().unwrap(); (s.settings.show_drives, s.settings.drives.clone()) };
+            if show { snap.drives = app.state::<Drv>().0.lock().unwrap().picked(&picked); }
             let dt = last.elapsed().as_secs_f64();
             last = Instant::now();
             let mood = keeper.judge(&Inputs { cpu_avg: snap.cpu_avg, mem: snap.mem, swap: snap.swap, swap_rate_avg: snap.swap_rate_avg }, dt);
@@ -374,7 +388,7 @@ pub fn run() {
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| open_settings(app, false)))
         .plugin(tauri_plugin_autostart::init(MacosLauncher::LaunchAgent, Some(vec!["--autostart"])))
         .plugin(tauri_plugin_opener::init())
-        .invoke_handler(tauri::generate_handler![get_state, save_settings, set_autostart, start_drag])
+        .invoke_handler(tauri::generate_handler![get_state, save_settings, set_autostart, start_drag, list_drives])
         .setup(|app| {
             #[cfg(target_os = "macos")]
             app.set_activation_policy(tauri::ActivationPolicy::Accessory);
@@ -389,6 +403,7 @@ pub fn run() {
             app.manage::<St>(Arc::new(Mutex::new(Shared { settings: set.clone(), path, last: Snapshot::default(), mood: Mood::Happy, dragging: false, dirty: false })));
             let ui = build_tray(app.handle(), &set)?;
             app.manage(UiState(Mutex::new(Some(ui))));
+            app.manage(Drv(Mutex::new(drives::DriveReader::new())));
             ensure_panel(app.handle(), &set);
             if first { open_settings(app.handle(), true); }
             start_ticker(app.handle().clone());

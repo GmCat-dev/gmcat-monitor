@@ -12,6 +12,11 @@ body { display: flex; align-items: center; justify-content: center; font-family:
 .val { font-size: calc(26px * var(--k)); font-weight: 800; font-variant-numeric: tabular-nums; }
 .sub { margin: 0; font-size: calc(13px * var(--k)); color: rgba(255,255,255,.72); }
 canvas { width: 100%; height: calc(44px * var(--k)); display: block; }
+.drives { display: flex; flex-direction: column; gap: calc(10px * var(--k)); }
+.drives:empty { display: none; }
+canvas.bar { height: calc(14px * var(--k)); margin: calc(4px * var(--k)) 0 calc(2px * var(--k)); }
+.drive .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 70%; }
+.drive.away { opacity: .6; }
 /* draggable: a hand when it can be moved */
 .movable { cursor: grab; }
 .movable:active { cursor: grabbing; }

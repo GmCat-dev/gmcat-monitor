@@ -24,6 +24,7 @@ pub struct Snapshot {
     pub hist_mem: Vec<f64>,
     pub hist_swap: Vec<f64>,
     pub top: Vec<(String, u64)>,
+    pub drives: Vec<crate::drives::Drive>, // filled in by the ticker when "Show drives" is on
 }
 
 pub struct Stats {
@@ -80,6 +81,7 @@ impl Stats {
             hist_mem: self.hist[1].iter().copied().collect(),
             hist_swap: self.hist[2].iter().copied().collect(),
             top: self.top.clone(),
+            drives: vec![],
         }
     }
 

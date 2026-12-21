@@ -8,6 +8,49 @@
   function level(p) { return p < 60 ? [95, 209, 104] : p < 80 ? [242, 193, 78] : p < 92 ? [240, 138, 75] : [239, 91, 91]; }
   function rgb(c, a) { return "rgba(" + c[0] + "," + c[1] + "," + c[2] + "," + (a == null ? 1 : a) + ")"; }
   function gb(b) { return (b / 1073741824).toFixed(1); }
+  function size(b) { return b >= 1000 * 1073741824 ? (b / 1099511627776).toFixed(1) + " TB" : b >= 1073741824 ? gb(b) + " GB" : Math.round(b / 1048576) + " MB"; }
+  function esc(t) { return String(t).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
+
+  // one card per picked drive, under Swap: name, % used, a fill bar, free space
+  var drivesBox = document.getElementById("drives");
+  function bar(cv, pct, themed) {
+    var dpr = window.devicePixelRatio || 1, w = cv.clientWidth, h = cv.clientHeight;
+    if (cv.width !== Math.round(w * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
+    var g = cv.getContext("2d"); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, w, h);
+    var c = level(pct);
+    if (themed) {
+      // chunky pixel blocks, GmCat style
+      var n = 20, gap = 2, bw = (w - gap * (n - 1)) / n, on = pct > 0 ? Math.max(1, Math.round(n * pct / 100)) : 0;
+      for (var i = 0; i < n; i++) { g.fillStyle = i < on ? rgb(c, 0.9) : "rgba(255,255,255,.10)"; g.fillRect(Math.round(i * (bw + gap)), 0, Math.max(1, Math.round(bw)), h); }
+    } else {
+      var r = h / 2;
+      g.fillStyle = "rgba(255,255,255,.12)"; round(g, 0, 0, w, h, r); g.fill();
+      if (pct > 0) { g.fillStyle = rgb(c, 0.95); round(g, 0, 0, Math.max(h, w * pct / 100), h, r); g.fill(); }
+    }
+  }
+  function round(g, x, y, w, h, r) { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); }
+  function drives(list, themed) {
+    list = list || [];
+    var key = list.map(function (d) { return d.id + "|" + d.name; }).join("\n");
+    if (drivesBox.getAttribute("data-key") !== key) {
+      drivesBox.setAttribute("data-key", key);
+      drivesBox.innerHTML = list.map(function (d) {
+        return '<div class="card drive"><div class="top"><span class="name">' + esc(d.name) + '</span><span class="val">–</span></div>' +
+          '<canvas class="bar"></canvas><p class="sub"></p></div>';
+      }).join("");
+    }
+    var cards = drivesBox.querySelectorAll(".drive");
+    list.forEach(function (d, i) {
+      var el = cards[i], v = el.querySelector(".val");
+      el.classList.toggle("away", !d.present);
+      v.textContent = d.present ? Math.round(d.pct) + "%" : "–";
+      v.style.color = d.present ? rgb(level(d.pct)) : "";
+      el.querySelector(".sub").textContent = d.present
+        ? size(d.free) + " free of " + size(d.total)
+        : "Not plugged in";
+      bar(el.querySelector("canvas"), d.present ? d.pct : 0, themed);
+    });
+  }
 
   function graph(cv, data, themed) {
     var dpr = window.devicePixelRatio || 1, w = cv.clientWidth, h = cv.clientHeight;
@@ -52,13 +95,14 @@
     var cards = { cpu: [p.cpu, p.cores + " cores" + (p.load != null ? " · load " + p.load.toFixed(2) : ""), p.histCpu],
                   mem: [p.mem, gb(p.memUsed) + " of " + gb(p.memTotal) + " GB used", p.histMem],
                   swap: [p.swap, p.swapTotal ? gb(p.swapUsed) + " of " + gb(p.swapTotal) + " GB used" + (p.swapRate > 0.05 ? " · " + p.swapRate.toFixed(1) + " MB/s" : "") : "No swap set up", p.histSwap] };
-    document.querySelectorAll(".card").forEach(function (el) {
+    document.querySelectorAll(".card[data-k]").forEach(function (el) {
       var c = cards[el.getAttribute("data-k")], v = el.querySelector(".val");
       v.textContent = (el.getAttribute("data-k") === "swap" && !p.swapTotal) ? "–" : Math.round(c[0]) + "%";
       v.style.color = rgb(level(c[0]));
       el.querySelector(".sub").textContent = c[1];
       graph(el.querySelector("canvas"), c[2], themed);
     });
+    drives(s.showDrives ? p.drives : [], themed);
   }
   window.gmRender = render; // used by the browser test page
 

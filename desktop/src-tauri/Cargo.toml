@@ -1,6 +1,6 @@
 [package]
 name = "gmcat-monitor"
-version = "0.2.4"
+version = "0.2.5"
 description = "GmCat Monitor: processor, memory and swap at a glance, with a mood cat"
 authors = ["GmCat"]
 license = "AGPL-3.0-or-later"
@@ -21,7 +21,7 @@ tauri-plugin-autostart = "2"
 tauri-plugin-single-instance = "2"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
-sysinfo = { version = "0.33", default-features = false, features = ["system"] }
+sysinfo = { version = "0.33", default-features = false, features = ["system", "disk"] }
 
 [target.'cfg(windows)'.dependencies]
 windows-sys = { version = "0.59", features = ["Win32_Foundation", "Win32_UI_WindowsAndMessaging"] }

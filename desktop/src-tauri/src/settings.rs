@@ -15,12 +15,15 @@ pub struct Settings {
     pub welcomed: bool,
     pub locked: bool,           // desktop panel can't be dragged
     pub pos: Option<(i32, i32)>,// where the panel was dragged to (screen pixels); None = use the side
+    pub show_drives: bool,      // drive cards under Swap on the desktop panel
+    pub drives: Vec<String>,    // which drives (where they are mounted); empty = the main drive
 }
 
 impl Default for Settings {
     fn default() -> Self {
         Settings { theme: "gmcat".into(), show_desktop: true, side: "right".into(), scale: 1.0, refresh_seconds: 2,
-                   tray_numbers: true, pin_to_wallpaper: false, welcomed: false, locked: false, pos: None }
+                   tray_numbers: true, pin_to_wallpaper: false, welcomed: false, locked: false, pos: None,
+                   show_drives: false, drives: vec![] }
     }
 }
 
@@ -30,6 +33,9 @@ impl Settings {
         if self.side != "left" { self.side = "right".into(); }
         self.scale = self.scale.clamp(0.7, 1.6);
         self.refresh_seconds = self.refresh_seconds.clamp(1, 10);
+        let mut seen = std::collections::HashSet::new();
+        self.drives.retain(|d| seen.insert(d.clone()));
+        self.drives.truncate(8);
         self
     }
     pub fn load(path: &PathBuf) -> Self {
