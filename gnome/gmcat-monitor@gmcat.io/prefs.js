@@ -15,6 +15,16 @@ function init() {}
 
 function myVersion() { return Me.metadata['version-name'] || String(Me.metadata.version || ''); }
 
+/* The version installed on disk. After an update it is newer than the running one (Me.metadata comes from
+ * the desktop, which keeps the old version until the next login), so checks compare against this. */
+function installedVersion() {
+    try {
+        const [ok, b] = GLib.file_get_contents(GLib.build_filenamev([Me.path, 'metadata.json']));
+        if (ok) { const m = JSON.parse(imports.byteArray.toString(b)); return m['version-name'] || String(m.version || ''); }
+    } catch (e) { /* fall back to the running version */ }
+    return myVersion();
+}
+
 function label(text, opts = {}) {
     return new Gtk.Label(Object.assign({ label: text, xalign: 0, hexpand: true, visible: true, wrap: true }, opts));
 }
@@ -59,7 +69,7 @@ function buildPrefsWidget() {
 
     const hb = new Gtk.Box({ spacing: 14, visible: true });
     put(hb, cat(52));
-    put(hb, label(`<b><big>GmCat Monitor</big></b>\nVersion ${GLib.markup_escape_text(myVersion(), -1)}`, { use_markup: true }));
+    put(hb, label(`<b><big>GmCat Monitor</big></b>\nVersion ${GLib.markup_escape_text(installedVersion(), -1)}`, { use_markup: true }));
     put(page, hb);
 
     const sw = key => { const w = new Gtk.Switch({ visible: true }); s.bind(key, w, 'active', Gio.SettingsBindFlags.DEFAULT); return w; };
@@ -132,14 +142,17 @@ function buildPrefsWidget() {
 
 /* Check for updates: a spinner while checking, then Install / Skip / Not now. */
 function updatesSection(s, add) {
-    const current = myVersion();
+    let current = installedVersion();
+    const running = myVersion();
+    const waiting = () => Updates.newer(current, running);   // installed, starts at the next login
     const box = new Gtk.Box({ orientation: Gtk.Orientation.VERTICAL, spacing: 10, margin_top: 12, margin_bottom: 12, margin_start: 12, margin_end: 12, visible: true });
     const top = new Gtk.Box({ spacing: 12, visible: true });
     const spin = new Gtk.Spinner({ visible: true, width_request: 22 });
     put(top, cat(40));
     const textBox = new Gtk.Box({ orientation: Gtk.Orientation.VERTICAL, hexpand: true, valign: Gtk.Align.CENTER, visible: true });
     const title = label(`<b>Version ${current}</b>`, { use_markup: true });
-    const sub = label('<small>Checks only when you press the button.</small>', { use_markup: true, opacity: 0.8 });
+    const sub = label(waiting() ? `<small>Installed. It starts the next time you log in (running ${running} now).</small>`
+        : '<small>Checks only when you press the button.</small>', { use_markup: true, opacity: 0.8 });
     put(textBox, title); put(textBox, sub);
     put(top, textBox);
     put(top, spin);
@@ -183,7 +196,10 @@ function updatesSection(s, add) {
                 busy(false);
                 checkBtn.label = 'Check again';
                 if (r.error) { say("Couldn't check", r.error); return GLib.SOURCE_REMOVE; }
-                if (!r.available) { say("You're up to date", `Version ${current} is the newest.`); return GLib.SOURCE_REMOVE; }
+                if (!r.available) {
+                    say("You're up to date", waiting() ? `Version ${current} is installed. It starts the next time you log in.` : `Version ${current} is the newest.`);
+                    return GLib.SOURCE_REMOVE;
+                }
                 info = r;
                 const skipped = s.get_string('skip-version') === r.version;
                 say(skipped ? `Version ${r.version} is out` : `Version ${r.version} is ready`,
@@ -225,6 +241,7 @@ function updatesSection(s, add) {
             }
             found.visible = false;
             mainCheck(true);
+            current = info.version;
             say(`Version ${info.version} is installed`, 'It starts the next time you log in.');
         });
     });

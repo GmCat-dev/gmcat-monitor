@@ -1,1 +1,1 @@
-Drives now say "In use" while they are reading or writing (copying files, the computer checking the drive), and "Not in use" when they are quiet.
+Linux: after installing an update, Settings now says it starts at your next login, instead of offering the same update again.
