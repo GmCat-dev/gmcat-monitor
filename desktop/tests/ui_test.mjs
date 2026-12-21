@@ -92,39 +92,47 @@ await pg.setViewport({ width: 300, height: 720 });
 // settings
 const sp = await b.newPage(); sp.on('pageerror', e => errs.push(e.message));
 await sp.setViewport({ width: 480, height: 760 });
+const fillS = async (extra = {}, os = 'windows', ver = '0.2.5') => sp.evaluate((p, os, ver) => window.gmFill({ payload: p, autostart: true, os, version: ver }),
+  sample('happy', 'gmcat', { settings: { ...sample('happy', 'gmcat').settings, ...extra } }), os, ver);
 for (const os of ['windows', 'macos']) {
   await sp.goto(base_url + '/settings.html?welcome=1');
-  await sp.evaluate((p, os) => window.gmFill({ payload: p, autostart: true, os, version: '0.1.0' }), sample('happy', 'gmcat'), os);
+  await fillS({}, os);
   await sp.screenshot({ path: `${out}/settings-${os}.png`, fullPage: true });
   const s = await sp.evaluate(() => ({ win: !document.querySelector('.win-only').hidden, mac: !document.querySelector('.mac-only').hidden,
-    welcome: !document.getElementById('welcome').hidden, where: document.getElementById('where').textContent, theme: document.getElementById('theme').value }));
-  ok(s.welcome && s.theme === 'gmcat', `${os} welcome + theme`);
+    welcome: !document.getElementById('welcome').hidden, where: document.getElementById('where').textContent,
+    theme: document.querySelector('input[name=theme]:checked').value, ver: document.getElementById('ver').textContent }));
+  ok(s.welcome && s.theme === 'gmcat' && s.ver === 'Version 0.2.5', `${os} welcome + theme + version`);
   ok(os === 'windows' ? (s.win && !s.mac && /tray/.test(s.where)) : (s.mac && !s.win && /menu bar/.test(s.where)), `${os} rows ${JSON.stringify(s)}`);
 }
-// lock switch + "Put back on the side" (only active once the panel was dragged)
-await sp.evaluate(p => window.gmFill({ payload: p, autostart: true, os: 'windows', version: '0.2.3' }), sample('happy', 'gmcat'));
-ok(await sp.evaluate(() => document.getElementById('putBack').disabled && !document.getElementById('locked').checked), 'put back off when not moved; unlocked by default');
-await sp.evaluate(p => window.gmFill({ payload: p, autostart: true, os: 'windows', version: '0.2.3' }),
-  sample('happy', 'gmcat', { settings: { ...sample('happy', 'gmcat').settings, pos: [200, 120], locked: true } }));
-ok(await sp.evaluate(() => !document.getElementById('putBack').disabled && document.getElementById('locked').checked), 'put back on after a drag; lock shows');
+await sp.goto(base_url + '/settings.html');
+await fillS();
+ok(await sp.evaluate(() => [...document.querySelectorAll('.group-title')].map(e => e.textContent).join('|')) === 'Look|Desktop panel|Drives|General|Updates', 'five groups in order');
+// dependent rows dim when their switch is off
+await fillS({ showDesktop: false });
+ok(await sp.evaluate(() => [...document.querySelectorAll('[data-needs=showDesktop]')].every(e => e.classList.contains('off'))), 'panel rows dim when the panel is off');
+await fillS();
+ok(await sp.evaluate(() => document.getElementById('putBack').disabled && !document.querySelector('[data-key=locked]').checked), 'put back off when not moved; unlocked by default');
+await fillS({ pos: [200, 120], locked: true });
+ok(await sp.evaluate(() => !document.getElementById('putBack').disabled && document.querySelector('[data-key=locked]').checked), 'put back on after a drag; lock shows');
 await sp.click('#putBack');
 ok(await sp.evaluate(() => document.getElementById('putBack').disabled), 'put back clicked');
-await sp.screenshot({ path: `${out}/settings-drag.png`, fullPage: true });
+await sp.click('input[name=theme][value=plain]');
+ok(await sp.evaluate(() => document.getElementById('saved').textContent) === 'Saved ✓', 'style switch saves');
 // drive switch + picker dialog
 await sp.evaluate(() => { window.gmTestDrives = [
   { id: 'C:\\', name: 'Windows (C:)', main: true, external: false, present: true, total: 512e9, free: 120e9 },
   { id: 'E:\\', name: 'Seagate (E:)', main: false, external: true, present: true, total: 8e12, free: 7.9e12 }]; });
-await sp.evaluate(p => window.gmFill({ payload: p, autostart: true, os: 'windows', version: '0.2.5' }), sample('happy', 'gmcat'));
+await fillS();
 await sp.evaluate(() => window.gmLoadDrives());
-ok(await sp.evaluate(() => !document.getElementById('showDrives').checked && document.getElementById('pickDrives').disabled), 'drives off by default; picker button waits for the switch');
-await sp.click('#showDrives');
-ok(await sp.evaluate(() => !document.getElementById('pickDrives').disabled), 'switch on enables Choose drives');
+ok(await sp.evaluate(() => !document.querySelector('[data-key=showDrives]').checked && document.getElementById('pickDrives').disabled), 'drives off by default; picker waits for the switch');
+await sp.click('[data-key=showDrives]');
+ok(await sp.evaluate(() => !document.getElementById('pickDrives').disabled), 'switch on enables Which drives');
 await sp.click('#pickDrives');
 await sp.waitForSelector('.drive-item');
 const items = await sp.evaluate(() => [...document.querySelectorAll('.drive-item')].map(e => ({ t: e.textContent, on: e.querySelector('input').checked })));
 ok(items.length === 2 && items[0].on && !items[1].on, 'picker: main drive ticked to start ' + JSON.stringify(items));
 ok(/Plugged in/.test(items[1].t) && /Main/.test(items[0].t), 'picker tags Main + Plugged in');
-await sp.screenshot({ path: `${out}/settings-drives-dialog.png`, fullPage: true });
+await sp.screenshot({ path: `${out}/settings-drives-dialog.png` });
 await sp.click('.drive-item:nth-child(2) input');
 ok(await sp.evaluate(() => document.getElementById('drivesPicked').textContent) === 'Windows (C:), Seagate (E:)', 'ticking adds the drive');
 await sp.click('.drive-item:nth-child(1) input'); await sp.click('.drive-item:nth-child(2) input');
@@ -132,7 +140,70 @@ ok(await sp.evaluate(() => document.querySelector('.drive-item:nth-child(2) inpu
 ok(await sp.evaluate(() => document.getElementById('saved').textContent) === 'Keep at least one drive ticked', 'says why');
 await sp.keyboard.press('Escape');
 ok(await sp.evaluate(() => document.getElementById('drivesDlg').hidden), 'Escape closes the picker');
-await sp.screenshot({ path: `${out}/settings-drives.png`, fullPage: true });
+// updates: nothing happens until the button is pressed
+await sp.evaluate(() => { window.gmChecks = 0; window.gmTestUpdate = { check: () => { window.gmChecks++; return Promise.resolve(window.gmNext); }, install: () => window.gmInstall() }; });
+const st = () => sp.evaluate(() => ({ state: document.getElementById('update').dataset.state, title: document.getElementById('updTitle').textContent,
+  sub: document.getElementById('updSub').textContent, found: !document.getElementById('found').hidden,
+  install: !document.getElementById('installBtn').hidden, dl: !document.getElementById('downloadBtn').hidden, skip: !document.getElementById('skipBtn').hidden,
+  installText: document.getElementById('installBtn').textContent, checks: window.gmChecks }));
+let u = await st();
+ok(u.state === 'idle' && u.title === 'Version 0.2.5' && u.checks === 0, 'no check until pressed ' + JSON.stringify(u));
+await sp.evaluate(() => { window.gmNext = { current: '0.2.5', available: false }; });
+await sp.click('#checkBtn');
+await new Promise(r => setTimeout(r, 300));
+u = await st();
+ok(u.state === 'checking' && u.checks === 1, 'pressing shows the checking animation');
+ok(await sp.evaluate(() => getComputedStyle(document.querySelector('.ring')).animationName) === 'spin', 'ring spins while checking');
+await sp.screenshot({ path: `${out}/settings-updates-checking.png`, clip: await sp.evaluate(() => { const r = document.getElementById('g-updates').getBoundingClientRect(); return { x: 0, y: r.top + scrollY - 10, width: 480, height: 200 }; }) });
+await new Promise(r => setTimeout(r, 1200));
+u = await st();
+ok(u.state === 'uptodate' && u.title === "You're up to date", 'up to date ' + JSON.stringify(u));
+await sp.evaluate(() => { window.gmNext = { current: '0.2.5', available: true, version: '0.2.6', notes: 'Drive space.\nCheck for updates.', canInstall: true }; });
+await sp.click('#checkBtn'); await new Promise(r => setTimeout(r, 1500));
+u = await st();
+ok(!(await sp.evaluate(() => document.getElementById('checkBtn').classList.contains('primary'))), 'one main button: Check again goes quiet');
+ok(u.state === 'found' && u.found && u.install && u.skip && !u.dl && u.title === 'Version 0.2.6 is ready', 'update found: Install / Skip / Not now ' + JSON.stringify(u));
+await sp.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+await sp.screenshot({ path: `${out}/settings-updates-found.png` });
+await sp.click('#skipBtn');
+u = await st();
+ok(!u.found && /Skipped 0\.2\.6/.test(u.sub), 'skip hides it');
+await sp.evaluate(() => { window.gmNext = { current: '0.2.5', available: true, version: '0.2.6', skipped: true, canInstall: true }; });
+await sp.click('#checkBtn'); await new Promise(r => setTimeout(r, 1500));
+u = await st();
+ok(u.found && !u.skip && u.installText === 'Install anyway' && /skip/.test(u.sub), 'a skipped version can still be installed ' + JSON.stringify(u));
+await sp.click('#laterBtn');
+ok(!(await st()).found, 'Not now closes it');
+await sp.evaluate(() => { window.gmNext = { current: '0.2.5', available: true, version: '0.2.6', canInstall: false }; });
+await sp.click('#checkBtn'); await new Promise(r => setTimeout(r, 1500));
+u = await st();
+ok(!u.install && u.dl, 'a copy that cannot update itself offers the download page');
+await sp.evaluate(() => { window.gmNext = { current: '0.2.5', available: true, version: '0.2.6', canInstall: true };
+  window.gmInstall = () => new Promise(r => { window.gmDone = r; }); });
+await sp.click('#checkBtn'); await new Promise(r => setTimeout(r, 1500));
+await sp.click('#installBtn');
+await sp.evaluate(() => window.gmProgress({ done: 4e6, total: 1e7 }));
+u = await st();
+ok(u.sub === 'Downloading… 40%' && await sp.evaluate(() => document.querySelector('#dlBar span').style.width) === '40%', 'download progress shows');
+await sp.screenshot({ path: `${out}/settings-updates-downloading.png` });
+await sp.evaluate(() => window.gmDone());
+await new Promise(r => setTimeout(r, 100));
+ok((await st()).title === 'Installing…', 'then installing + restart');
+await sp.evaluate(() => { window.gmNext = { current: '0.2.5', error: "Couldn't reach GitHub. Check your internet and try again." }; });
+await sp.evaluate(() => { document.getElementById('checkBtn').disabled = false; });
+await sp.click('#checkBtn'); await new Promise(r => setTimeout(r, 1500));
+u = await st();
+ok(u.state === 'error' && /internet/.test(u.sub), 'offline shows a plain message');
+// whole window, light and dark
+await sp.goto(base_url + '/settings.html');
+await sp.evaluate(() => { window.gmTestDrives = [{ id: 'C:\\', name: 'Windows (C:)', main: true, present: true, total: 512e9, free: 120e9 },
+  { id: 'E:\\', name: 'Seagate (E:)', external: true, present: true, total: 8e12, free: 7.9e12 }]; });
+await sp.evaluate(() => window.gmLoadDrives());
+await fillS({ showDrives: true, drives: ['C:\\', 'E:\\'] });
+await sp.screenshot({ path: `${out}/settings-light.png`, fullPage: true });
+await sp.emulateMediaFeatures([{ name: 'prefers-color-scheme', value: 'dark' }]);
+await sp.screenshot({ path: `${out}/settings-dark.png`, fullPage: true });
+await sp.emulateMediaFeatures([{ name: 'prefers-color-scheme', value: 'light' }]);
 ok(errs.length === 0, 'page errors: ' + errs.join(' | '));
 await b.close(); srv.close();
 console.log(`${pass}/${pass + fail} passed`);

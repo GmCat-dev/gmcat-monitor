@@ -2,41 +2,99 @@
 <html lang="en"><head><meta charset="utf-8"><title>GmCat Monitor</title>
 <link rel="stylesheet" href="settings.css"></head>
 <body>
-<header><img src="art/happy.png" alt="" class="logo"><div><h1>GmCat Monitor</h1><p>Processor, memory and swap at a glance.</p></div></header>
+<header class="top">
+  <img src="art/happy.png" alt="" class="logo">
+  <div><h1>GmCat Monitor</h1><p id="ver" class="muted">Settings</p></div>
+</header>
+
 <section id="welcome" class="welcome" hidden>
   <h2>Hi! I'm watching your computer now 😺</h2>
   <p id="where"></p>
-  <p>I start with your computer. You can change that below.</p>
+  <p>I start with your computer. You can change that under General.</p>
 </section>
+
 <main>
-  <label class="row"><span>Look</span>
-    <select id="theme"><option value="gmcat">GmCat (mood cat)</option><option value="plain">Plain</option></select></label>
-  <label class="row"><span>Show on the desktop</span><input type="checkbox" id="showDesktop" class="sw"></label>
-  <label class="row"><span>Desktop side</span>
-    <select id="side"><option value="right">Right</option><option value="left">Left</option></select></label>
-  <label class="row"><span>Lock desktop panel in place <small>(off: drag it anywhere)</small></span><input type="checkbox" id="locked" class="sw"></label>
-  <div class="row"><span>Moved the desktop panel?</span><button type="button" id="putBack" class="btn">Put back on the side</button></div>
-  <label class="row"><span>Desktop panel size <small id="scaleV"></small></span><input type="range" id="scale" min="0.7" max="1.6" step="0.05"></label>
-  <label class="row"><span>Show drives on the desktop <small>(used and free space, under Swap)</small></span><input type="checkbox" id="showDrives" class="sw"></label>
-  <div class="row"><span>Which drives <small id="drivesPicked">Main drive</small></span><button type="button" id="pickDrives" class="btn">Choose drives…</button></div>
-  <label class="row"><span>Update every</span>
-    <select id="refreshSeconds"><option value="1">1 second</option><option value="2">2 seconds</option><option value="3">3 seconds</option><option value="5">5 seconds</option><option value="10">10 seconds</option></select></label>
-  <label class="row mac-only" hidden><span>Numbers in the menu bar</span><input type="checkbox" id="trayNumbers" class="sw"></label>
-  <label class="row"><span>Start with computer</span><input type="checkbox" id="autostart" class="sw"></label>
-  <label class="row win-only" hidden><span>Pin into the wallpaper <small>(experimental: stays visible after “Show desktop”; can't be dragged while pinned)</small></span><input type="checkbox" id="pinToWallpaper" class="sw"></label>
+  <h2 class="group-title" id="g-look">Look</h2>
+  <div class="group" role="group" aria-labelledby="g-look">
+    <div class="row">
+      <span class="label">Style</span>
+      <div class="seg" role="radiogroup" aria-label="Style">
+        <label><input type="radio" name="theme" value="gmcat"><span>GmCat</span></label>
+        <label><input type="radio" name="theme" value="plain"><span>Plain</span></label>
+      </div>
+    </div>
+  </div>
+  <p class="group-note">GmCat shows a pixel cat whose mood follows your computer.</p>
+
+  <h2 class="group-title" id="g-desk">Desktop panel</h2>
+  <div class="group" role="group" aria-labelledby="g-desk">
+    <label class="row"><span class="label">Show on the desktop</span><input type="checkbox" class="sw" data-key="showDesktop"></label>
+    <div class="row dep" data-needs="showDesktop">
+      <span class="label">Side</span>
+      <div class="seg" role="radiogroup" aria-label="Side">
+        <label><input type="radio" name="side" value="left"><span>Left</span></label>
+        <label><input type="radio" name="side" value="right"><span>Right</span></label>
+      </div>
+    </div>
+    <label class="row dep" data-needs="showDesktop"><span class="label">Size <span class="value" id="scaleV"></span></span>
+      <input type="range" id="scale" min="0.7" max="1.6" step="0.05" aria-label="Panel size"></label>
+    <label class="row dep" data-needs="showDesktop"><span class="label">Lock in place<small>Off: drag the panel anywhere.</small></span><input type="checkbox" class="sw" data-key="locked"></label>
+    <div class="row dep" data-needs="showDesktop"><span class="label">Moved it?</span><button type="button" id="putBack" class="btn">Put back on the side</button></div>
+  </div>
+
+  <h2 class="group-title" id="g-drives">Drives</h2>
+  <div class="group" role="group" aria-labelledby="g-drives">
+    <label class="row"><span class="label">Show drives<small>Used and free space, under Swap.</small></span><input type="checkbox" class="sw" data-key="showDrives"></label>
+    <button type="button" class="row link dep" data-needs="showDrives" id="pickDrives">
+      <span class="label">Which drives<small id="drivesPicked">Main drive</small></span><span class="chev" aria-hidden="true">›</span>
+    </button>
+  </div>
+
+  <h2 class="group-title" id="g-general">General</h2>
+  <div class="group" role="group" aria-labelledby="g-general">
+    <label class="row"><span class="label">Start with computer</span><input type="checkbox" class="sw" id="autostart"></label>
+    <label class="row"><span class="label">Update the numbers every</span>
+      <select id="refreshSeconds"><option value="1">1 second</option><option value="2">2 seconds</option><option value="3">3 seconds</option><option value="5">5 seconds</option><option value="10">10 seconds</option></select></label>
+    <label class="row mac-only" hidden><span class="label">Numbers in the menu bar</span><input type="checkbox" class="sw" data-key="trayNumbers"></label>
+    <label class="row win-only" hidden><span class="label">Pin into the wallpaper<small>Test feature: stays visible after “Show desktop”. Can't be dragged while pinned.</small></span><input type="checkbox" class="sw" data-key="pinToWallpaper"></label>
+  </div>
+
+  <h2 class="group-title" id="g-updates">Updates</h2>
+  <div class="group" role="group" aria-labelledby="g-updates">
+    <div class="update" id="update" data-state="idle">
+      <div class="upd-art" aria-hidden="true"><span class="ring"></span><img id="updCat" src="art/happy.png" alt=""></div>
+      <div class="upd-text">
+        <p class="upd-title" id="updTitle">Version …</p>
+        <p class="upd-sub" id="updSub" aria-live="polite">Checks only when you press the button.</p>
+      </div>
+      <button type="button" id="checkBtn" class="btn primary">Check for updates</button>
+    </div>
+    <div class="found" id="found" hidden>
+      <p class="found-notes" id="foundNotes"></p>
+      <div class="bar" id="dlBar" hidden><span></span></div>
+      <div class="found-actions">
+        <button type="button" id="installBtn" class="btn primary">Install update</button>
+        <button type="button" id="downloadBtn" class="btn primary" hidden>Download from apps.gmcat.io</button>
+        <button type="button" id="skipBtn" class="btn">Skip this version</button>
+        <button type="button" id="laterBtn" class="btn plain">Not now</button>
+      </div>
+    </div>
+  </div>
 </main>
+
+<footer>
+  <p class="toast" id="saved" aria-live="polite"></p>
+  <p>Free and open source. Collects nothing. Only goes online when you check for updates.</p>
+  <p><a href="#" data-url="https://github.com/GmCat-dev/gmcat-monitor">Source code</a> · <a href="#" data-url="https://apps.gmcat.io/monitor/">apps.gmcat.io</a></p>
+</footer>
+
 <div id="drivesDlg" class="dlg" hidden role="dialog" aria-modal="true" aria-labelledby="drivesTitle">
   <div class="dlg-box">
     <h2 id="drivesTitle">Which drives?</h2>
-    <p class="dlg-hint">Tick the drives to show on the desktop. Plug in a USB drive and it shows up here.</p>
+    <p class="dlg-hint">Tick the drives to show. Plug in a drive and it appears here.</p>
     <div id="driveList" class="drive-list"></div>
     <div class="dlg-foot"><button type="button" id="drivesRefresh" class="btn">Look again</button><button type="button" id="drivesDone" class="btn primary">Done</button></div>
   </div>
 </div>
-<footer>
-  <p id="saved" class="saved" aria-live="polite"></p>
-  <p>Free and open source. Collects nothing, never goes online.<br>
-  <a href="#" data-url="https://github.com/GmCat-dev/gmcat-monitor">Source code</a> · <a href="#" data-url="https://apps.gmcat.io/monitor/">apps.gmcat.io</a> · <span id="ver"></span></p>
-</footer>
 <script src="settings.js"></script>
 </body></html>

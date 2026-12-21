@@ -9,7 +9,7 @@ the other cards.
 
 **Download:** https://apps.gmcat.io/monitor/ · **Install help:** https://apps.gmcat.io/install-help/
 
-**Collects nothing.** GmCat Monitor never goes online. It only reads your computer's own numbers.
+**Collects nothing.** GmCat Monitor only reads your computer's own numbers. It goes online only when you press **Check for updates** in Settings, to ask GitHub for the newest version.
 
 ## What's here
 

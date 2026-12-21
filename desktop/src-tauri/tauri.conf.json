@@ -33,8 +33,8 @@
     "publisher": "GmCat",
     "copyright": "© 2026 GmCat",
     "category": "Utility",
-    "shortDescription": "Processor, memory and swap at a glance",
-    "longDescription": "GmCat Monitor shows how busy your computer is in the tray or menu bar and on your desktop, with a pixel cat whose mood follows your machine. Free and open source. Collects nothing.",
+    "shortDescription": "Processor, memory, swap and drive space at a glance",
+    "longDescription": "GmCat Monitor shows how busy your computer is in the tray or menu bar and on your desktop, with a pixel cat whose mood follows your machine. Free and open source. Collects nothing, and only goes online when you check for updates.",
     "licenseFile": "../../LICENSE",
     "windows": {
       "nsis": {
@@ -42,6 +42,17 @@
         "installerIcon": "windows-kit/gmcat-setup.ico",
         "headerImage": "windows-kit/wizard-header.bmp",
         "sidebarImage": "windows-kit/wizard-side.bmp"
+      }
+    }
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IERBQkU1MDNCQTM3MzE2N0YKUldSL0ZuT2pPMUMrMnYxc3NOWEQwRXp0NFZFU1cxMjlKS2EwUjdSS05uUGxtb0lYMmgzeXVDa2QK",
+      "endpoints": [
+        "https://github.com/GmCat-dev/gmcat-monitor/releases/latest/download/latest.json"
+      ],
+      "windows": {
+        "installMode": "passive"
       }
     }
   }

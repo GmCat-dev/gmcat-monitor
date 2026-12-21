@@ -21,6 +21,7 @@
     <key name="start-with-computer" type="b"><default>true</default><summary>Start with computer (show at login)</summary></key>
     <key name="show-drives" type="b"><default>false</default><summary>Show drives (used and free space) on the desktop, under Swap</summary></key>
     <key name="drives" type="as"><default>[]</default><summary>Which drives to show (where they are mounted); empty = the main drive</summary></key>
+    <key name="skip-version" type="s"><default>''</default><summary>Update the person chose to skip (Check for updates won't offer it again)</summary></key>
     <key name="refresh-seconds" type="i"><range min="1" max="10"/><default>2</default><summary>Seconds between updates</summary></key>
   </schema>
 </schemalist>

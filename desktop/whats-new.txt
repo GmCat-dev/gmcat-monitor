@@ -1,0 +1,3 @@
+Drive space: turn on "Show drives" in Settings and pick your drives, inside or plugged in.
+Check for updates: a new button at the bottom of Settings.
+A calmer, clearer Settings window.

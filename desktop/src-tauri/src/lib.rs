@@ -21,6 +21,7 @@ use tauri::menu::{CheckMenuItem, Menu, MenuItem, PredefinedMenuItem, Submenu};
 use tauri::tray::{TrayIcon, TrayIconBuilder};
 use tauri::{AppHandle, Emitter, Manager, PhysicalPosition, PhysicalSize, RunEvent, WebviewUrl, WebviewWindow, WebviewWindowBuilder, WindowEvent, Wry};
 use tauri_plugin_autostart::{MacosLauncher, ManagerExt};
+use tauri_plugin_updater::UpdaterExt;
 
 /// Handles to the tray and its menu lines (cheap to clone; never call them while holding the Shared lock).
 #[derive(Clone)]
@@ -274,6 +275,75 @@ fn list_drives(app: AppHandle) -> Vec<drives::Drive> {
     app.state::<Drv>().0.lock().unwrap().all()
 }
 
+// ------------------------------------------------------------------ updates
+// GmCat Monitor only goes online here, when the person presses "Check for updates" in Settings.
+// Updates come from GitHub releases and are only installed when they carry GmCat's signature.
+
+#[derive(Serialize, Clone, Default)]
+#[serde(rename_all = "camelCase")]
+struct UpdateInfo {
+    current: String,
+    available: bool,
+    version: Option<String>,
+    notes: Option<String>,
+    skipped: bool,       // the person chose "Skip this version" for this one before
+    can_install: bool,   // false: this copy can't replace itself (Linux .deb), offer the download page instead
+    error: Option<String>,
+}
+
+fn can_self_install() -> bool {
+    // on Linux only the AppImage can replace itself; the .deb is updated by downloading the new one
+    if cfg!(target_os = "linux") { std::env::var_os("APPIMAGE").is_some() } else { true }
+}
+
+fn friendly(e: &str) -> String {
+    let l = e.to_lowercase();
+    if l.contains("dns") || l.contains("connect") || l.contains("network") || l.contains("timed out") || l.contains("request") {
+        "Couldn't reach GitHub. Check your internet and try again.".into()
+    } else {
+        "Couldn't check for updates right now. Try again in a bit.".into()
+    }
+}
+
+#[tauri::command]
+async fn check_update(app: AppHandle) -> UpdateInfo {
+    let current = app.package_info().version.to_string();
+    let skip = { app.state::<St>().lock().unwrap().settings.skip_version.clone() };
+    let mut info = UpdateInfo { current, can_install: can_self_install(), ..Default::default() };
+    let up = match app.updater() { Ok(u) => u.check().await, Err(e) => Err(e) };
+    match up {
+        Ok(Some(u)) => {
+            info.available = true;
+            info.skipped = skip.as_deref() == Some(u.version.as_str());
+            info.version = Some(u.version.clone());
+            info.notes = u.body.clone();
+        }
+        Ok(None) => {}
+        Err(e) => info.error = Some(friendly(&e.to_string())),
+    }
+    info
+}
+
+#[derive(Serialize, Clone)]
+#[serde(rename_all = "camelCase")]
+struct Progress { done: u64, total: Option<u64> }
+
+/// Downloads the update, checks GmCat's signature, installs it and starts the new version.
+#[tauri::command]
+async fn install_update(app: AppHandle) -> Result<(), String> {
+    if !can_self_install() { return Err("This copy can't update itself. Download the new version from apps.gmcat.io.".into()); }
+    let u = app.updater().map_err(|e| friendly(&e.to_string()))?
+        .check().await.map_err(|e| friendly(&e.to_string()))?
+        .ok_or_else(|| "You already have the newest version.".to_string())?;
+    let h = app.clone();
+    let mut done: u64 = 0;
+    u.download_and_install(
+        move |chunk, total| { done += chunk as u64; let _ = h.emit("update-progress", Progress { done, total }); },
+        || {},
+    ).await.map_err(|e| { let m = e.to_string(); if m.to_lowercase().contains("signature") { "The download didn't carry GmCat's signature, so it was not installed.".to_string() } else { friendly(&m) } })?;
+    app.restart();
+}
+
 #[tauri::command]
 async fn set_autostart(app: AppHandle, on: bool) -> bool {
     let a = app.autolaunch();
@@ -388,7 +458,8 @@ pub fn run() {
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| open_settings(app, false)))
         .plugin(tauri_plugin_autostart::init(MacosLauncher::LaunchAgent, Some(vec!["--autostart"])))
         .plugin(tauri_plugin_opener::init())
-        .invoke_handler(tauri::generate_handler![get_state, save_settings, set_autostart, start_drag, list_drives])
+        .plugin(tauri_plugin_updater::Builder::new().build())
+        .invoke_handler(tauri::generate_handler![get_state, save_settings, set_autostart, start_drag, list_drives, check_update, install_update])
         .setup(|app| {
             #[cfg(target_os = "macos")]
             app.set_activation_policy(tauri::ActivationPolicy::Accessory);
