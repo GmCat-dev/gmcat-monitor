@@ -36,7 +36,7 @@
       drivesBox.setAttribute("data-key", key);
       drivesBox.innerHTML = list.map(function (d) {
         return '<div class="card drive"><div class="top"><span class="name">' + esc(d.name) + '</span><span class="val">–</span></div>' +
-          '<canvas class="bar"></canvas><p class="sub"></p></div>';
+          '<canvas class="bar"></canvas><p class="sub"><span class="free"></span><span class="io"></span></p></div>';
       }).join("");
     }
     var cards = drivesBox.querySelectorAll(".drive");
@@ -45,9 +45,13 @@
       el.classList.toggle("away", !d.present);
       v.textContent = d.present ? Math.round(d.pct) + "%" : "–";
       v.style.color = d.present ? rgb(level(d.pct)) : "";
-      el.querySelector(".sub").textContent = d.present
+      el.querySelector(".free").textContent = d.present
         ? size(d.free) + " free of " + size(d.total)
         : "Not plugged in";
+      // reading or writing right now (copying files, the system checking the drive...)
+      var io = el.querySelector(".io");
+      io.textContent = !d.present ? "" : d.busy ? "In use" : "Not in use";
+      io.classList.toggle("busy", !!(d.present && d.busy));
       bar(el.querySelector("canvas"), d.present ? d.pct : 0, themed);
     });
   }

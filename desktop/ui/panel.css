@@ -17,6 +17,15 @@ canvas { width: 100%; height: calc(44px * var(--k)); display: block; }
 canvas.bar { height: calc(14px * var(--k)); margin: calc(4px * var(--k)) 0 calc(2px * var(--k)); }
 .drive .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 70%; }
 .drive.away { opacity: .6; }
+.drive .sub { display: flex; flex-direction: column; gap: calc(1px * var(--k)); white-space: nowrap; }
+.drive .io { font-size: calc(12px * var(--k)); color: rgba(255,255,255,.45); }
+.drive .io:empty { display: none; }
+.drive .io::before { content: ""; display: inline-block; width: calc(6px * var(--k)); height: calc(6px * var(--k)); margin-right: calc(5px * var(--k));
+  border-radius: 50%; border: 1px solid currentColor; box-sizing: border-box; vertical-align: middle; }
+.drive .io.busy { color: var(--accent, #b8bde8); font-weight: 700; }
+.drive .io.busy::before { background: currentColor; animation: gmm-blink 1s steps(2, start) infinite; }
+.gmcat .drive .io::before { border-radius: 0; }
+@keyframes gmm-blink { to { visibility: hidden; } }
 /* draggable: a hand when it can be moved */
 .movable { cursor: grab; }
 .movable:active { cursor: grabbing; }

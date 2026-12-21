@@ -1,3 +1,1 @@
-Drive space: turn on "Show drives" in Settings and pick your drives, inside or plugged in.
-Check for updates: a new button at the bottom of Settings.
-A calmer, clearer Settings window.
+Drives now say "In use" while they are reading or writing (copying files, the computer checking the drive), and "Not in use" when they are quiet.

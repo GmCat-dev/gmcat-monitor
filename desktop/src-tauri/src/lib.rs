@@ -121,7 +121,7 @@ fn place_panel(app: &AppHandle, set: &Settings) {
     let k = set.scale;
     let width = (300.0 * k * sf).round() as u32;
     let cards = if set.show_drives { set.drives.len().max(1) as f64 } else { 0.0 };
-    let height = (((720.0 + 92.0 * cards) * k * sf).round() as u32).min(wa.size.height);
+    let height = (((720.0 + 108.0 * cards) * k * sf).round() as u32).min(wa.size.height);
     let margin = (24.0 * k * sf).round() as i32;
     let (x, y) = match set.pos {
         Some((px, py)) => keep_on_screen(&w, px, py, width),

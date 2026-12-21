@@ -84,10 +84,55 @@ function sizeText(b) {
     return `${Math.round(b / 1048576)} MB`;
 }
 
+/* Bytes read + written so far for each block device, from the system's own counters
+ * (/proc/diskstats: reading it never wakes a sleeping drive). { sdb1: 123456, dm-0: ... } */
+function ioTotals() {
+    const out = {};
+    try {
+        const [ok, b] = GLib.file_get_contents('/proc/diskstats');
+        if (!ok) return out;
+        for (const line of ByteArray.toString(b).split('\n')) {
+            const f = line.trim().split(/\s+/);
+            if (f.length >= 10) out[f[2]] = (Number(f[5]) + Number(f[9])) * 512;
+        }
+    } catch (e) { /* no counters: every drive shows "Not in use" */ }
+    return out;
+}
+
+/* /dev/sdb1 -> sdb1, /dev/mapper/x -> dm-0 (the name the counters use). */
+function ioName(dev) {
+    let real = dev;
+    try {
+        const t = Gio.File.new_for_path(dev).query_info('standard::symlink-target', Gio.FileQueryInfoFlags.NOFOLLOW_SYMLINKS, null).get_symlink_target();
+        if (t) real = t;
+    } catch (e) { /* not a link */ }
+    return real.split('/').pop();
+}
+
+const IO_HOLD = 4;   // stay "In use" this many seconds after the last read or write, so the word doesn't flicker
+
 /* The picked drives with their numbers, read again every 10 seconds (asking a sleeping
  * USB drive too often wakes it). A picked drive that is unplugged keeps its card: "Not plugged in". */
 var Watcher = class {
-    constructor(onChange) { this._onChange = onChange; this._last = 0; this._busy = false; this.cards = []; this._known = {}; }
+    constructor(onChange) { this._onChange = onChange; this._last = 0; this._busy = false; this.cards = []; this._known = {}; this._io = {}; this._active = {}; }
+
+    /* Marks each card busy (read or wrote in the last few seconds). Cheap: runs every update.
+     * The first reading of a drive only sets the starting point. Returns true when a card changed. */
+    checkIo() {
+        const totals = ioTotals(), now = GLib.get_monotonic_time() / 1e6;
+        let changed = false;
+        for (const c of this.cards) {
+            if (!c.present || !c.dev) continue;
+            const name = c.ioName || (c.ioName = ioName(c.dev));
+            const t = totals[name];
+            if (t === undefined) continue;
+            if (this._io[name] !== undefined && this._io[name] !== t) this._active[name] = now;
+            this._io[name] = t;
+            const busy = this._active[name] !== undefined && now - this._active[name] < IO_HOLD;
+            if (busy !== !!c.busy) { c.busy = busy; changed = true; }
+        }
+        return changed;
+    }
 
     picked(ids) {
         const all = list();
@@ -98,6 +143,7 @@ var Watcher = class {
 
     update(ids, force) {
         const now = GLib.get_monotonic_time() / 1e6;
+        if (this.checkIo()) this._onChange();
         if (this._busy) { if (force) this._again = ids; return; }   // a new pick while reading: read again right after
         if (!force && now - this._last < 10) return;
         this._last = now;
@@ -106,7 +152,7 @@ var Watcher = class {
             .concat(want.filter(id => !all.some(d => d.id === id)).map(id => ({ id, name: this._known[id] || niceName(id), present: false })));
         let left = cards.filter(c => c.present).length;
         const done = () => {
-            this._busy = false; this.cards = cards; this._onChange();
+            this._busy = false; this.cards = cards; this.checkIo(); this._onChange();
             if (this._again) { const again = this._again; this._again = null; this.update(again, true); }
         };
         if (!left) { done(); return; }

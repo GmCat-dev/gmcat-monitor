@@ -66,7 +66,7 @@ ok(await press() === n0, 'pinned panel does not drag');
 // drive cards under Swap (only when "Show drives" is on)
 const DRV = [
   { id: 'C:\\', name: 'Windows (C:)', main: true, external: false, present: true, total: 512e9, free: 120e9, used: 392e9, pct: 76.6 },
-  { id: 'E:\\', name: 'Seagate (E:)', main: false, external: true, present: true, total: 8e12, free: 7.9e12, used: 0.1e12, pct: 1.2 },
+  { id: 'E:\\', name: 'Seagate (E:)', main: false, external: true, present: true, total: 8e12, free: 7.9e12, used: 0.1e12, pct: 1.2, busy: true },
   { id: 'F:\\', name: 'F: drive', main: false, external: false, present: false, total: 0, free: 0, used: 0, pct: 0 }];
 await pg.evaluate(p => window.gmRender(p), sample('happy', 'gmcat', { drives: DRV }));
 ok(await pg.evaluate(() => document.querySelectorAll('.drive').length) === 0, 'no drive cards while Show drives is off');
@@ -76,11 +76,15 @@ for (const theme of ['gmcat', 'plain']) {
   await new Promise(r => setTimeout(r, 300));
   await pg.screenshot({ path: `${out}/panel-${theme}-drives.png` });
   const d = await pg.evaluate(() => [...document.querySelectorAll('.drive')].map(e => ({ n: e.querySelector('.name').textContent,
-    v: e.querySelector('.val').textContent, sub: e.querySelector('.sub').textContent, away: e.classList.contains('away') })));
+    v: e.querySelector('.val').textContent, sub: e.querySelector('.free').textContent, io: e.querySelector('.io').textContent,
+    oneLine: [...e.querySelectorAll('.sub span')].every(x => x.getBoundingClientRect().right <= e.getBoundingClientRect().right - 4) &&
+      (!e.querySelector('.io').textContent || e.querySelector('.io').getBoundingClientRect().top >= e.querySelector('.free').getBoundingClientRect().bottom - 1), away: e.classList.contains('away') })));
   ok(d.length === 3, `${theme}: 3 drive cards`);
   ok(d[0].n === 'Windows (C:)' && d[0].v === '77%' && /^111\.8 GB free of 476\.8 GB$/.test(d[0].sub), `${theme}: C card ${JSON.stringify(d[0])}`);
   ok(/^7\.2 TB free of 7\.3 TB$/.test(d[1].sub), `${theme}: external card ${d[1].sub}`);
   ok(d[2].away && d[2].v === '–' && d[2].sub === 'Not plugged in', `${theme}: unplugged card ${JSON.stringify(d[2])}`);
+  ok(d[0].io === 'Not in use' && d[1].io === 'In use' && d[2].io === '', `${theme}: In use / Not in use ${d.map(x => x.io)}`);
+  ok(d.every(x => x.oneLine), `${theme}: In use sits under the free space, inside the card`);
   ok(await pg.evaluate(() => { const c = document.querySelectorAll('.card[data-k]'), dr = document.querySelector('.drive');
     return dr.getBoundingClientRect().top > c[2].getBoundingClientRect().bottom; }), `${theme}: drives sit under Swap`);
 }

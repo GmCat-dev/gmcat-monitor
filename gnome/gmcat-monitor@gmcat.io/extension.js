@@ -463,9 +463,11 @@ class GmCatMonitorDesktop extends St.BoxLayout {
                 top.add_child(n); top.add_child(v);
                 const bar = new St.DrawingArea({ height: px(14), x_expand: true, style: `margin: ${px(4)}px 0 ${px(2)}px 0;` });
                 const sub = new St.Label({ style_class: 'gmm-card-sub', style: `font-size: ${px(13)}px;` });
-                const it = { card, n, v, bar, sub, pct: 0 };
+                // "In use" while the drive reads or writes (copying files, the system checking it...)
+                const io = new St.Label({ style_class: 'gmm-card-sub', style: `font-size: ${px(12)}px;` });
+                const it = { card, n, v, bar, sub, io, pct: 0 };
                 bar.connect('repaint', a => this._paintBar(a, it.pct));
-                card.add_child(top); card.add_child(bar); card.add_child(sub);
+                card.add_child(top); card.add_child(bar); card.add_child(sub); card.add_child(io);
                 this._driveBox.add_child(card);
                 return it;
             });
@@ -479,6 +481,9 @@ class GmCatMonitorDesktop extends St.BoxLayout {
             const [r, g, b] = levelColor(d.pct || 0);
             it.v.set_style(`font-size: ${px(26)}px;` + (d.present ? `color: rgb(${Math.round(r * 255)},${Math.round(g * 255)},${Math.round(b * 255)});` : ''));
             it.sub.text = d.present ? `${Drives.sizeText(d.free)} free of ${Drives.sizeText(d.total)}` : 'Not plugged in';
+            it.io.visible = !!d.present;
+            it.io.text = d.busy ? '■ In use' : '□ Not in use';
+            it.io.set_style(`font-size: ${px(12)}px;` + (d.busy ? `color: ${MOOD_ACCENT[this._ext.mood ? this._ext.mood.mood : 'happy'] || '#b8bde8'}; font-weight: bold;` : 'color: rgba(255,255,255,0.45);'));
             it.bar.queue_repaint();
         });
         this._driveBox.visible = list.length > 0;
