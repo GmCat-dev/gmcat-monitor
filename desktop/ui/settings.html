@@ -42,6 +42,20 @@
     <div class="row dep" data-needs="showDesktop"><span class="label">Moved it?</span><button type="button" id="putBack" class="btn">Put back on the side</button></div>
   </div>
 
+  <h2 class="group-title" id="g-gpu">Graphics and heat</h2>
+  <div class="group" role="group" aria-labelledby="g-gpu">
+    <label class="row"><span class="label">Show graphics card<small>How busy and warm it is, under Swap.</small></span><input type="checkbox" class="sw" data-key="showGpu"></label>
+    <div id="gpuList"></div>
+    <div class="row">
+      <span class="label">Temperatures in</span>
+      <div class="seg" role="radiogroup" aria-label="Temperatures in">
+        <label><input type="radio" name="unit" value="c"><span>°C</span></label>
+        <label><input type="radio" name="unit" value="f"><span>°F</span></label>
+      </div>
+    </div>
+  </div>
+  <p class="group-note win-only" hidden>Windows doesn't share the processor's temperature with apps, so only the graphics card's is shown.</p>
+
   <h2 class="group-title" id="g-drives">Drives</h2>
   <div class="group" role="group" aria-labelledby="g-drives">
     <label class="row"><span class="label">Show drives<small>Used and free space, under Swap.</small></span><input type="checkbox" class="sw" data-key="showDrives"></label>

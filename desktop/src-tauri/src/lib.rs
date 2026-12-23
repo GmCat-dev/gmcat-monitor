@@ -3,6 +3,8 @@
 //! Collects nothing and never goes online: it only reads this computer's own numbers.
 
 mod drives;
+mod gpu;
+mod heat;
 mod mood;
 mod settings;
 mod stats;
@@ -31,6 +33,7 @@ struct Ui {
     cpu: MenuItem<Wry>,
     mem: MenuItem<Wry>,
     swap: MenuItem<Wry>,
+    gpu: MenuItem<Wry>,
     apps: Vec<MenuItem<Wry>>,
     look: CheckMenuItem<Wry>,
     desk: CheckMenuItem<Wry>,
@@ -48,6 +51,7 @@ struct Shared {
 type St = Arc<Mutex<Shared>>;
 struct UiState(Mutex<Option<Ui>>);
 struct Drv(Mutex<drives::DriveReader>);
+struct Gfx(Mutex<gpu::GpuReader>);
 
 #[derive(Serialize, Clone)]
 #[serde(rename_all = "camelCase")]
@@ -111,6 +115,23 @@ fn numbers(s: &Snapshot) -> String {
     format!("CPU {:.0}%  Mem {:.0}%  Swap {:.0}%", s.cpu, s.mem, s.swap)
 }
 
+/// "99% · 76°C · 2.0 of 8.0 GB · 125 W · fan 40%", leaving out what the card doesn't tell
+fn gpu_text(g: &gpu::Gpu, fahrenheit: bool) -> String {
+    if g.asleep { return "asleep to save power".into(); }
+    let mut v = vec![];
+    if let Some(u) = g.usage { v.push(format!("{u:.0}%")); }
+    if let Some(t) = g.temp { v.push(heat::text(t, fahrenheit)); }
+    match (g.mem_used, g.mem_total) { (Some(u), Some(t)) => v.push(format!("{} of {} GB", gb(u), gb(t))), (Some(u), None) => v.push(size_text(u)), _ => {} }
+    if let Some(w) = g.power { v.push(format!("{w:.0} W")); }
+    if let Some(f) = &g.fan { v.push(format!("fan {f}")); }
+    if v.is_empty() { "no numbers from this card".into() } else { v.join(" · ") }
+}
+
+/// The graphics cards to show now (none while the switch is off: then nothing is read at all).
+fn read_gpus(app: &AppHandle, set: &Settings) -> Vec<gpu::Gpu> {
+    if set.show_gpu { app.state::<Gfx>().0.lock().unwrap().shown(&set.gpus_off) } else { vec![] }
+}
+
 // ------------------------------------------------------------------ panel window
 fn place_panel(app: &AppHandle, set: &Settings) {
     let Some(w) = app.get_webview_window("panel") else { return };
@@ -121,7 +142,8 @@ fn place_panel(app: &AppHandle, set: &Settings) {
     let k = set.scale;
     let width = (300.0 * k * sf).round() as u32;
     let cards = if set.show_drives { set.drives.len().max(1) as f64 } else { 0.0 };
-    let height = (((720.0 + 108.0 * cards) * k * sf).round() as u32).min(wa.size.height);
+    let gpus = { app.state::<St>().lock().unwrap().last.gpus.len() as f64 };
+    let height = (((720.0 + 108.0 * cards + 148.0 * gpus) * k * sf).round() as u32).min(wa.size.height);
     let margin = (24.0 * k * sf).round() as i32;
     let (x, y) = match set.pos {
         Some((px, py)) => keep_on_screen(&w, px, py, width),
@@ -249,6 +271,9 @@ fn apply_settings(app: &AppHandle, new: Settings) {
     if old.pin_to_wallpaper != new.pin_to_wallpaper {
         if let Some(w) = app.get_webview_window("panel") { let _ = w.destroy(); }
     }
+    // graphics cards follow the switch straight away too, and the panel grows to fit them
+    let gpus = if new.show_gpu == old.show_gpu && new.gpus_off == old.gpus_off { None } else { Some(read_gpus(app, &new)) };
+    if let Some(g) = gpus { st.lock().unwrap().last.gpus = g; }
     ensure_panel(app, &new);
     // drive cards follow a new pick straight away, not on the next update
     let drives = if new.show_drives { app.state::<Drv>().0.lock().unwrap().picked(&new.drives) } else { vec![] };
@@ -273,6 +298,12 @@ async fn save_settings(app: AppHandle, settings: Settings) {
 #[tauri::command]
 fn list_drives(app: AppHandle) -> Vec<drives::Drive> {
     app.state::<Drv>().0.lock().unwrap().all()
+}
+
+/// Every graphics card, for the list in Settings.
+#[tauri::command]
+async fn list_gpus(app: AppHandle) -> Vec<gpu::Gpu> {
+    app.state::<Gfx>().0.lock().unwrap().list()
 }
 
 // ------------------------------------------------------------------ updates
@@ -357,6 +388,7 @@ fn build_tray(app: &AppHandle, set: &Settings) -> tauri::Result<Ui> {
     let cpu = MenuItem::with_id(app, "cpu", "Processor: …", false, None::<&str>)?;
     let mem = MenuItem::with_id(app, "mem", "Memory: …", false, None::<&str>)?;
     let swap = MenuItem::with_id(app, "swap", "Swap: …", false, None::<&str>)?;
+    let gpu = MenuItem::with_id(app, "gpu", "Graphics: …", false, None::<&str>)?;
     let mut apps = Vec::new();
     for i in 0..5 { apps.push(MenuItem::with_id(app, format!("app{i}"), "…", false, None::<&str>)?); }
     let app_refs: Vec<&dyn tauri::menu::IsMenuItem<Wry>> = apps.iter().map(|a| a as &dyn tauri::menu::IsMenuItem<Wry>).collect();
@@ -367,7 +399,7 @@ fn build_tray(app: &AppHandle, set: &Settings) -> tauri::Result<Ui> {
     let quit = MenuItem::with_id(app, "quit", "Close GmCat Monitor", true, None::<&str>)?;
     let menu = Menu::with_items(app, &[
         &status, &PredefinedMenuItem::separator(app)?,
-        &cpu, &mem, &swap, &PredefinedMenuItem::separator(app)?,
+        &cpu, &mem, &swap, &gpu, &PredefinedMenuItem::separator(app)?,
         &apps_sub, &PredefinedMenuItem::separator(app)?,
         &look, &desk, &settings_i, &PredefinedMenuItem::separator(app)?, &quit,
     ])?;
@@ -378,7 +410,7 @@ fn build_tray(app: &AppHandle, set: &Settings) -> tauri::Result<Ui> {
         .show_menu_on_left_click(true)
         .on_menu_event(|app, ev| on_menu(app, ev.id().as_ref()))
         .build(app)?;
-    Ok(Ui { tray, status, cpu, mem, swap, apps, look, desk })
+    Ok(Ui { tray, status, cpu, mem, swap, gpu, apps, look, desk })
 }
 
 fn on_menu(app: &AppHandle, id: &str) {
@@ -408,13 +440,16 @@ fn refresh_tray(ui: &Ui, p: &Payload, icon_key: &mut String) {
     let _ = ui.tray.set_title(if p.settings.tray_numbers { Some(numbers(s)) } else { None });
     let _ = ui.status.set_text(head);
     let load = s.load.map(|l| format!(" · load {l:.2}")).unwrap_or_default();
-    let _ = ui.cpu.set_text(format!("Processor: {:.0}%  ({} cores{})", s.cpu, s.cores, load));
+    let _ = ui.cpu.set_text(format!("Processor: {:.0}%{}  ({} cores{})", s.cpu, s.cpu_temp.map(|t| format!(" · {}", heat::text(t, p.settings.fahrenheit))).unwrap_or_default(), s.cores, load));
     let _ = ui.mem.set_text(format!("Memory: {} of {} GB · {:.0}%", gb(s.mem_used), gb(s.mem_total), s.mem));
     let swap = if s.swap_total == 0 { "Swap: none set up".to_string() } else {
         let moving = s.swap_rate.filter(|r| *r > 0.05).map(|r| format!(" · moving {r:.1} MB/s")).unwrap_or_default();
         format!("Swap: {} of {} GB · {:.0}%{}", gb(s.swap_used), gb(s.swap_total), s.swap, moving)
     };
     let _ = ui.swap.set_text(swap);
+    let _ = ui.gpu.set_text(if !p.settings.show_gpu { "Graphics card: off (turn on in Settings)".to_string() }
+        else if s.gpus.is_empty() { "Graphics card: none to show".to_string() }
+        else { s.gpus.iter().map(|g| format!("{}: {}", g.name, gpu_text(g, p.settings.fahrenheit))).collect::<Vec<_>>().join("   |   ") });
     for (i, it) in ui.apps.iter().enumerate() {
         let t = s.top.get(i).map(|(n, b)| format!("{n}   {}", size_text(*b))).unwrap_or_default();
         let _ = it.set_text(if t.is_empty() { "–".to_string() } else { t });
@@ -433,17 +468,21 @@ fn start_ticker(app: AppHandle) {
             let mut snap = stats.update();
             let (show, picked) = { let s = app.state::<St>(); let s = s.lock().unwrap(); (s.settings.show_drives, s.settings.drives.clone()) };
             if show { snap.drives = app.state::<Drv>().0.lock().unwrap().picked(&picked); }
+            let set = { app.state::<St>().lock().unwrap().settings.clone() };
+            snap.gpus = read_gpus(&app, &set);
             let dt = last.elapsed().as_secs_f64();
             last = Instant::now();
             let mood = keeper.judge(&Inputs { cpu_avg: snap.cpu_avg, mem: snap.mem, swap: snap.swap, swap_rate_avg: snap.swap_rate_avg }, dt);
-            let (p, secs) = {
+            let (p, secs, cards_changed) = {
                 let st = app.state::<St>();
                 let mut s = st.lock().unwrap();
+                let cards_changed = s.last.gpus.len() != snap.gpus.len();
                 s.last = snap;
                 s.mood = mood;
                 if s.dirty { s.settings.save(&s.path); s.dirty = false; }
-                (payload(&s), s.settings.refresh_seconds)
+                (payload(&s), s.settings.refresh_seconds, cards_changed)
             };
+            if cards_changed && p.settings.show_desktop { place_panel(&app, &p.settings); }
             let _ = app.emit("stats", &p);
             let ui = app.state::<UiState>().0.lock().unwrap().clone();
             if let Some(ui) = ui { refresh_tray(&ui, &p, &mut icon_key); }
@@ -459,7 +498,7 @@ pub fn run() {
         .plugin(tauri_plugin_autostart::init(MacosLauncher::LaunchAgent, Some(vec!["--autostart"])))
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
-        .invoke_handler(tauri::generate_handler![get_state, save_settings, set_autostart, start_drag, list_drives, check_update, install_update])
+        .invoke_handler(tauri::generate_handler![get_state, save_settings, set_autostart, start_drag, list_drives, list_gpus, check_update, install_update])
         .setup(|app| {
             #[cfg(target_os = "macos")]
             app.set_activation_policy(tauri::ActivationPolicy::Accessory);
@@ -474,6 +513,7 @@ pub fn run() {
             app.manage::<St>(Arc::new(Mutex::new(Shared { settings: set.clone(), path, last: Snapshot::default(), mood: Mood::Happy, dragging: false, dirty: false })));
             let ui = build_tray(app.handle(), &set)?;
             app.manage(UiState(Mutex::new(Some(ui))));
+            app.manage(Gfx(Mutex::new(gpu::GpuReader::default())));
             app.manage(Drv(Mutex::new(drives::DriveReader::new())));
             ensure_panel(app.handle(), &set);
             if first { open_settings(app.handle(), true); }

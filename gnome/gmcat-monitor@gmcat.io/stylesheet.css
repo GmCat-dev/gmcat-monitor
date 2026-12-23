@@ -11,6 +11,7 @@
 /* desktop panel: shared */
 .gmm-desk { color: #ffffff; }
 .gmm-card-sub { color: rgba(255,255,255,0.7); }
+.gmm-card-temp { font-weight: bold; color: rgba(255,255,255,0.72); font-feature-settings: "tnum"; }
 .gmm-card-value { font-weight: bold; font-feature-settings: "tnum"; }
 
 /* GmCat look: chunky pixel frame in GmCat's outline purple, accent follows her mood */

@@ -7,6 +7,10 @@ or pick the plain look.
 Optional: turn on **Show drives** in Settings and pick drives (inside or plugged in) to see how full each one is, under
 the other cards.
 
+Optional: turn on **Show graphics card** in Settings to see how busy and warm it is, and how much of its own memory is in use.
+Works with NVIDIA, AMD and Intel on Windows and Linux (some cards don't share every number); on a Mac it shows how busy the
+graphics are. The processor's temperature shows by itself on Linux and Mac. Windows doesn't share it with apps.
+
 **Download:** https://apps.gmcat.io/monitor/ · **Install help:** https://apps.gmcat.io/install-help/
 
 **Collects nothing.** GmCat Monitor only reads your computer's own numbers. It goes online only when you press **Check for updates** in Settings, to ask GitHub for the newest version.

@@ -7,6 +7,7 @@ const Me = ExtensionUtils.getCurrentExtension();
 const Launchers = Me.imports.launchers;
 const Drives = Me.imports.drives;
 const Updates = Me.imports.updates;
+const Sensors = Me.imports.sensors;
 const GTK4 = Gtk.get_major_version() >= 4;   // GNOME 40+ settings windows use GTK 4
 const put = (box, w) => GTK4 ? box.append(w) : box.add(w);
 const child = (bin, w) => GTK4 ? bin.set_child(w) : bin.add(w);
@@ -103,6 +104,23 @@ function buildPrefsWidget() {
     const moved = () => { back.sensitive = s.get_int('desktop-x') >= 0; };
     s.connect('changed::desktop-x', moved); moved();
     needs(add(row('Moved it?', null, back)), 'show-desktop');
+
+    // Graphics and heat
+    add = group(page, 'Graphics and heat');
+    const found = Sensors.cards();
+    add(row('Show graphics card', found.length ? 'How busy and warm it is, under Swap.' : 'No graphics card here shares its numbers.', sw('show-gpu')));
+    if (found.length > 1) {
+        for (const g of found) {
+            const w = new Gtk.Switch({ visible: true, active: !s.get_strv('gpus-off').includes(g.id) });
+            w.connect('notify::active', () => { const off = s.get_strv('gpus-off').filter(x => x !== g.id); if (!w.active) off.push(g.id); s.set_strv('gpus-off', off); });
+            needs(add(row(g.name, null, w)), 'show-gpu');
+        }
+    }
+    const unit = new Gtk.ComboBoxText({ visible: true });
+    unit.append('c', '°C'); unit.append('f', '°F');
+    unit.active_id = s.get_boolean('fahrenheit') ? 'f' : 'c';
+    unit.connect('changed', () => s.set_boolean('fahrenheit', unit.active_id === 'f'));
+    add(row('Temperatures in', null, unit));
 
     // Drives
     add = group(page, 'Drives');

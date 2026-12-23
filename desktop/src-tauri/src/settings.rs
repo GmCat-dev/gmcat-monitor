@@ -17,6 +17,9 @@ pub struct Settings {
     pub pos: Option<(i32, i32)>,// where the panel was dragged to (screen pixels); None = use the side
     pub show_drives: bool,      // drive cards under Swap on the desktop panel
     pub drives: Vec<String>,    // which drives (where they are mounted); empty = the main drive
+    pub show_gpu: bool,         // graphics card cards under Swap on the desktop panel
+    pub gpus_off: Vec<String>,  // cards switched off in Settings (computers with more than one)
+    pub fahrenheit: bool,       // temperatures in °F instead of °C
     pub skip_version: Option<String>, // "Skip this version": don't offer this update again
 }
 
@@ -24,7 +27,7 @@ impl Default for Settings {
     fn default() -> Self {
         Settings { theme: "gmcat".into(), show_desktop: true, side: "right".into(), scale: 1.0, refresh_seconds: 2,
                    tray_numbers: true, pin_to_wallpaper: false, welcomed: false, locked: false, pos: None,
-                   show_drives: false, drives: vec![], skip_version: None }
+                   show_drives: false, drives: vec![], show_gpu: false, gpus_off: vec![], fahrenheit: false, skip_version: None }
     }
 }
 
@@ -37,6 +40,7 @@ impl Settings {
         let mut seen = std::collections::HashSet::new();
         self.drives.retain(|d| seen.insert(d.clone()));
         self.drives.truncate(8);
+        self.gpus_off.truncate(16);
         self
     }
     pub fn load(path: &PathBuf) -> Self {

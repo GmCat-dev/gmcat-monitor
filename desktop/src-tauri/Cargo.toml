@@ -1,6 +1,6 @@
 [package]
 name = "gmcat-monitor"
-version = "0.2.7"
+version = "0.2.8"
 description = "GmCat Monitor: processor, memory and swap at a glance, with a mood cat"
 authors = ["GmCat"]
 license = "AGPL-3.0-or-later"
@@ -25,7 +25,13 @@ serde_json = "1"
 sysinfo = { version = "0.33", default-features = false, features = ["system", "disk"] }
 
 [target.'cfg(windows)'.dependencies]
-windows-sys = { version = "0.59", features = ["Win32_Foundation", "Win32_UI_WindowsAndMessaging"] }
+windows-sys = { version = "0.59", features = ["Win32_Foundation", "Win32_UI_WindowsAndMessaging", "Win32_System_Performance", "Wdk_Graphics_Direct3D"] }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+nvml-wrapper = "0.10"   # NVIDIA cards; loads the driver's own library if there is one
+
+[target.'cfg(target_os = "macos")'.dependencies]
+sysinfo = { version = "0.33", default-features = false, features = ["system", "disk", "component"] }
 
 [profile.release]
 opt-level = "s"

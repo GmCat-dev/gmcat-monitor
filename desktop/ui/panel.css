@@ -9,7 +9,11 @@ body { display: flex; align-items: center; justify-content: center; font-family:
 .card { padding: calc(8px * var(--k)) calc(10px * var(--k)); display: flex; flex-direction: column; gap: calc(3px * var(--k)); }
 .top { display: flex; justify-content: space-between; align-items: flex-end; }
 .name { font-size: calc(15px * var(--k)); font-weight: 700; }
-.val { font-size: calc(26px * var(--k)); font-weight: 800; font-variant-numeric: tabular-nums; }
+.val, .gval { font-size: calc(26px * var(--k)); font-weight: 800; font-variant-numeric: tabular-nums; }
+.temp { margin-left: auto; margin-right: calc(9px * var(--k)); padding-bottom: calc(4px * var(--k)); font-size: calc(14px * var(--k)); font-weight: 700; color: rgba(255,255,255,.72); font-variant-numeric: tabular-nums; }
+.gpu .sub { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-height: 1.2em; }
+.gpu .more:empty { display: none; }
+.gpu.away { opacity: .6; }
 .sub { margin: 0; font-size: calc(13px * var(--k)); color: rgba(255,255,255,.72); }
 canvas { width: 100%; height: calc(44px * var(--k)); display: block; }
 .drives { display: flex; flex-direction: column; gap: calc(10px * var(--k)); }

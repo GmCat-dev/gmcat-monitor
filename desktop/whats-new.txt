@@ -1,1 +1,3 @@
-Linux: after installing an update, Settings now says it starts at your next login, instead of offering the same update again.
+New: see how busy and warm your graphics card is, and how much of its memory is in use. Turn it on in Settings, under Graphics and heat. On a Mac it shows how busy the card is.
+New: the processor's temperature, on Linux and Mac. In °C or °F. Windows doesn't share this one with apps.
+The graphics card numbers are brand new on Windows and Mac. If one looks wrong, you can switch the section off in Settings.

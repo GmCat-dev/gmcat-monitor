@@ -14,6 +14,7 @@ const ExtensionUtils = imports.misc.extensionUtils;
 const Me = ExtensionUtils.getCurrentExtension();
 const Launchers = Me.imports.launchers;
 const Drives = Me.imports.drives;
+const Sensors = Me.imports.sensors;
 
 const HISTORY = 90;           // samples kept for the desktop graphs
 const MOOD_LINES = {
@@ -53,6 +54,8 @@ class Stats {
         this.swapRate = 0; this.load = [0, 0, 0];
         this.cores = GLib.get_num_processors();
         this.hist = { cpu: [], mem: [], swap: [] };
+        this._heat = new Sensors.CpuHeat();
+        this.cpuTemp = null;
     }
 
     update() {
@@ -91,6 +94,7 @@ class Stats {
         this._swapRates = (this._swapRates || []).concat([this.swapRate]).slice(-3);
         this.swapRateAvg = this._swapRates.reduce((a, b) => a + b, 0) / this._swapRates.length;
 
+        this.cpuTemp = this._heat.read();
         this.load = readText('/proc/loadavg').split(' ').slice(0, 3).map(Number);
 
         for (const [k, v] of [['cpu', this.cpu], ['mem', this.mem], ['swap', this.swap]]) {
@@ -328,13 +332,14 @@ class GmCatMonitorIndicator extends PanelMenu.Button {
         this.menu.addMenuItem(head);
 
         this._rows = {};
-        for (const [k, name] of [['cpu', 'Processor'], ['mem', 'Memory'], ['swap', 'Swap']]) {
+        for (const [k, name] of [['cpu', 'Processor'], ['mem', 'Memory'], ['swap', 'Swap'], ['gpu', 'Graphics']]) {
             const it = new PopupMenu.PopupBaseMenuItem({ reactive: false, can_focus: false });
             const n = new St.Label({ text: name, style_class: 'gmm-menu-name' });
             const v = new St.Label({ style_class: 'gmm-menu-value', x_expand: true, x_align: Clutter.ActorAlign.END });
             it.add_child(n); it.add_child(v);
             this.menu.addMenuItem(it);
             this._rows[k] = v;
+            if (k === 'gpu') this._gpuItem = it;
         }
 
         this.menu.addMenuItem(new PopupMenu.PopupSeparatorMenuItem('Using the most memory'));
@@ -392,7 +397,12 @@ class GmCatMonitorIndicator extends PanelMenu.Button {
             const themed = !!this._menuCat;
             this._moodLabel.text = themed ? MOOD_LINES[mood][0] : `Status: ${MOOD_LINES[mood][1]}`;
             this._moodSub.text = `${s.cores} cores · load ${s.load.map(x => x.toFixed(2)).join(' ')}`;
-            this._rows.cpu.text = `${Math.round(s.cpu)}%`;
+            const f = this._ext.settings.get_boolean('fahrenheit');
+            this._rows.cpu.text = `${Math.round(s.cpu)}%` + (s.cpuTemp !== null ? ` · ${Sensors.degrees(s.cpuTemp, f)}` : '');
+            const gs = this._ext.settings.get_boolean('show-gpu') ? this._ext.gpus.cards : [];
+            this._gpuItem.visible = gs.length > 0;
+            this._rows.gpu.text = gs.map(g => (gs.length > 1 ? `${g.name}: ` : '') + (g.asleep ? 'asleep' :
+                [g.usage === null ? '' : `${Math.round(g.usage)}%`, Sensors.degrees(g.temp, f), Sensors.moreText(g), g.fan === null ? '' : `fan ${g.fan}%`].filter(Boolean).join(' · '))).join('\n');
             this._rows.mem.text = `${gb(s.memUsed)} of ${gb(s.memTotal)} GB · ${Math.round(s.mem)}%`;
             this._rows.swap.text = s.swapTotal
                 ? `${gb(s.swapUsed)} of ${gb(s.swapTotal)} GB · ${Math.round(s.swap)}%` +
@@ -430,21 +440,80 @@ class GmCatMonitorDesktop extends St.BoxLayout {
             const top = new St.BoxLayout();
             const n = new St.Label({ text: name, style_class: 'gmm-card-name', style: `font-size: ${px(15)}px;`, y_align: Clutter.ActorAlign.END });
             const v = new St.Label({ style_class: 'gmm-card-value', style: `font-size: ${px(26)}px;`, x_expand: true, x_align: Clutter.ActorAlign.END });
-            top.add_child(n); top.add_child(v);
+            const t = this._tempLabel(px);
+            top.add_child(n); top.add_child(t); top.add_child(v);
+            v.x_expand = false;
             const sub = new St.Label({ style_class: 'gmm-card-sub', style: `font-size: ${px(13)}px;` });
             const graph = new St.DrawingArea({ height: px(44), x_expand: true });
-            graph.connect('repaint', a => this._paintGraph(a, key));
+            graph.connect('repaint', a => this._paintGraph(a, this._ext.stats.hist[key]));
             card.add_child(top); card.add_child(graph); card.add_child(sub);
             this.add_child(card);
-            this._cards[key] = { v, sub, graph };
+            this._cards[key] = { v, t, sub, graph };
         }
-        // drive cards (used and free space) under Swap, when "Show drives" is on
+        // one card per graphics card under Swap, when "Show graphics card" is on
+        this._gpuBox = new St.BoxLayout({ vertical: true, style: `spacing: ${px(10)}px;` });
+        this.add_child(this._gpuBox);
+        this._gpuKey = '';
+        this._gpus = [];
+        // drive cards (used and free space) under that, when "Show drives" is on
         this._px = px;
         this._driveBox = new St.BoxLayout({ vertical: true, style: `spacing: ${px(10)}px;` });
         this.add_child(this._driveBox);
         this._driveKey = '';
         this._drives = [];
+        this.refreshGpus();
         this.refreshDrives();
+    }
+
+    /* the small temperature between a card's name and its % (it also keeps the % on the right) */
+    _tempLabel(px) {
+        return new St.Label({ style_class: 'gmm-card-temp', style: `font-size: ${px(14)}px; padding: 0 ${px(9)}px ${px(3)}px 0;`, x_expand: true, x_align: Clutter.ActorAlign.END, y_align: Clutter.ActorAlign.END });
+    }
+    _showTemp(label, c) {
+        label.text = Sensors.degrees(c, this._ext.settings.get_boolean('fahrenheit'));
+        const hot = c !== null && c >= 75 ? levelColor(c < 85 ? 70 : c < 95 ? 85 : 95) : null;    // quiet while normal, coloured when hot
+        label.set_style(label.get_style().replace(/ ?color:[^;]*;/, '') + (hot ? ` color: rgb(${hot.map(x => Math.round(x * 255)).join(',')});` : ''));
+    }
+
+    refreshGpus() {
+        const ext = this._ext, px = this._px;
+        const list = ext.settings.get_boolean('show-gpu') ? ext.gpus.cards : [];
+        const key = list.map(g => g.id).join('\n');
+        if (key !== this._gpuKey) {
+            this._gpuKey = key;
+            this._gpuBox.destroy_all_children();
+            this._gpus = list.map(() => {
+                const card = new St.BoxLayout({ vertical: true, style_class: 'gmm-card', style: `padding: ${px(8)}px ${px(10)}px; spacing: ${px(3)}px;` });
+                const top = new St.BoxLayout();
+                const n = new St.Label({ text: 'Graphics', style_class: 'gmm-card-name', style: `font-size: ${px(15)}px;`, y_align: Clutter.ActorAlign.END });
+                const t = this._tempLabel(px);
+                const v = new St.Label({ style_class: 'gmm-card-value', style: `font-size: ${px(26)}px;`, x_align: Clutter.ActorAlign.END });
+                top.add_child(n); top.add_child(t); top.add_child(v);
+                const graph = new St.DrawingArea({ height: px(44), x_expand: true });
+                const model = new St.Label({ style_class: 'gmm-card-sub', style: `font-size: ${px(13)}px;` });
+                model.clutter_text.ellipsize = 3;
+                const more = new St.Label({ style_class: 'gmm-card-sub', style: `font-size: ${px(13)}px;` });
+                const it = { card, t, v, graph, model, more, hist: [] };
+                graph.connect('repaint', a => this._paintGraph(a, it.hist));
+                for (const c of [top, graph, model, more]) card.add_child(c);
+                this._gpuBox.add_child(card);
+                return it;
+            });
+        }
+        list.forEach((g, i) => {
+            const it = this._gpus[i];
+            it.hist = g.hist || [];
+            it.card.opacity = g.asleep ? 150 : 255;
+            it.v.text = g.usage === null ? '–' : `${Math.round(g.usage)}%`;
+            const [r, gr, b] = levelColor(g.usage || 0);
+            it.v.set_style(`font-size: ${px(26)}px;` + (g.usage === null ? '' : `color: rgb(${Math.round(r * 255)},${Math.round(gr * 255)},${Math.round(b * 255)});`));
+            this._showTemp(it.t, g.asleep ? null : g.temp);
+            it.model.text = g.name;
+            it.more.text = Sensors.moreText(g);
+            it.more.visible = it.more.text !== '';
+            it.graph.queue_repaint();
+        });
+        this._gpuBox.visible = list.length > 0;
     }
 
     refreshDrives() {
@@ -514,10 +583,9 @@ class GmCatMonitorDesktop extends St.BoxLayout {
         cr.$dispose();
     }
 
-    _paintGraph(area, key) {
+    _paintGraph(area, data) {
         const cr = area.get_context();
         const [w, h] = area.get_surface_size();
-        const data = this._ext.stats.hist[key];
         // grid lines at 50% and 80%
         cr.setSourceRGBA(1, 1, 1, 0.08);
         cr.setLineWidth(1);
@@ -558,6 +626,7 @@ class GmCatMonitorDesktop extends St.BoxLayout {
         const c = this._cards;
         c.cpu.v.text = `${Math.round(s.cpu)}%`;
         c.cpu.sub.text = `${s.cores} cores · load ${s.load[0].toFixed(2)}`;
+        this._showTemp(c.cpu.t, s.cpuTemp);
         c.mem.v.text = `${Math.round(s.mem)}%`;
         c.mem.sub.text = `${gb(s.memUsed)} of ${gb(s.memTotal)} GB used`;
         c.swap.v.text = s.swapTotal ? `${Math.round(s.swap)}%` : '–';
@@ -596,7 +665,9 @@ class Extension {
         this.stats = new Stats();
         this.mood = new MoodKeeper();
         this.drives = new Drives.Watcher(() => { if (this._desk) this._desk.refreshDrives(); });
+        this.gpus = new Sensors.Watcher(() => { if (this._desk) this._desk.refreshGpus(); });
         this.stats.update();
+        this._updateGpus();
         this._build();
         this._updateDrives(true);
         this._settingsId = this.settings.connect('changed', (_s, key) => {
@@ -604,7 +675,11 @@ class Extension {
             else if (key === 'refresh-seconds') this._startTimer();
             else if (key === 'desktop-x' || key === 'desktop-y') { if (!this._dragging) this._place(); }
             else if (key === 'desktop-locked') { if (this._desk) this._desk.reactive = !this.settings.get_boolean(key); }
-            else {
+            else if (key === 'show-gpu' || key === 'gpus-off' || key === 'fahrenheit') {
+                this._updateGpus();
+                if (this._indicator) this._indicator.refresh();
+                if (this._desk) this._desk.refresh();
+            } else {
                 this._build();
                 if (key === 'show-drives' || key === 'drives') this._updateDrives(true);
             }
@@ -626,6 +701,7 @@ class Extension {
         if (this._swapDialog) { this._swapDialog.destroy(); this._swapDialog = null; }
         this._teardown();
         this.settings = null; this.stats = null; this.mood = null; this.drives = null;
+        if (this.gpus) { this.gpus.stop(); this.gpus = null; }
     }
 
     /* "Close GmCat Monitor": turn the whole monitor off (top bar + desktop) until it's opened again. */
@@ -678,6 +754,12 @@ class Extension {
         });
     }
 
+    _updateGpus() {
+        if (!this.gpus) return;
+        if (this.settings.get_boolean('show-gpu')) this.gpus.update(this.settings.get_strv('gpus-off'), HISTORY);
+        else if (this._desk) this._desk.refreshGpus();                // switched off: nothing is read, the card goes away
+    }
+
     _updateDrives(force) {
         if (this.drives && this._desk && this.settings.get_boolean('show-drives'))
             this.drives.update(this.settings.get_strv('drives'), force);
@@ -694,6 +776,7 @@ class Extension {
     _tick() {
         try {
             this.stats.update();
+            if (this.settings.get_boolean('show-gpu')) this._updateGpus();
             this.mood.judge(this.stats);
             if (this._indicator) this._indicator.refresh();
             if (this._desk) this._desk.refresh();

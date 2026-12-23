@@ -56,6 +56,37 @@
     });
   }
 
+  // temperature: quiet while normal, coloured when hot
+  function heat(el, c, f) {
+    el.textContent = c == null ? "" : Math.round(f ? c * 1.8 + 32 : c) + (f ? "°F" : "°C");
+    el.style.color = c == null || c < 75 ? "" : rgb(level(c < 85 ? 70 : c < 95 ? 85 : 95));
+  }
+  // one card per graphics card, under Swap: temperature, % busy, graph, name, its own memory
+  var gpusBox = document.getElementById("gpus");
+  function gpus(list, themed, f) {
+    list = list || [];
+    var key = list.map(function (g) { return g.id; }).join("\n");
+    if (gpusBox.getAttribute("data-key") !== key) {
+      gpusBox.setAttribute("data-key", key);
+      gpusBox.innerHTML = list.map(function () {
+        return '<div class="card gpu"><div class="top"><span class="name">Graphics</span><span class="temp"></span><span class="gval">–</span></div><canvas></canvas><p class="sub model"></p><p class="sub more"></p></div>';
+      }).join("");
+    }
+    var cards = gpusBox.querySelectorAll(".gpu");
+    list.forEach(function (g, i) {
+      var el = cards[i], v = el.querySelector(".gval"), more = [];
+      el.classList.toggle("away", !!g.asleep);
+      v.textContent = g.usage == null ? "–" : Math.round(g.usage) + "%";
+      v.style.color = g.usage == null ? "" : rgb(level(g.usage));
+      heat(el.querySelector(".temp"), g.asleep ? null : g.temp, f);
+      el.querySelector(".model").textContent = g.name;
+      if (g.memUsed != null) more.push(g.memTotal ? gb(g.memUsed) + " of " + gb(g.memTotal) + " GB" : size(g.memUsed));
+      if (g.power != null) more.push(Math.round(g.power) + " W");
+      el.querySelector(".more").textContent = g.asleep ? "Asleep to save power" : more.join(" · ");
+      graph(el.querySelector("canvas"), g.hist, themed);
+    });
+  }
+
   function graph(cv, data, themed) {
     var dpr = window.devicePixelRatio || 1, w = cv.clientWidth, h = cv.clientHeight;
     if (cv.width !== Math.round(w * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
@@ -106,6 +137,8 @@
       el.querySelector(".sub").textContent = c[1];
       graph(el.querySelector("canvas"), c[2], themed);
     });
+    heat(document.querySelector(".card[data-k=cpu] .temp"), p.cpuTemp, s.fahrenheit);
+    gpus(s.showGpu ? p.gpus : [], themed, s.fahrenheit);
     drives(s.showDrives ? p.drives : [], themed);
   }
   window.gmRender = render; // used by the browser test page

@@ -23,6 +23,8 @@
     all("[data-key]").forEach(function (el) { el.checked = !!cur[el.getAttribute("data-key")]; });
     all("input[name=theme]").forEach(function (r) { r.checked = r.value === cur.theme; });
     all("input[name=side]").forEach(function (r) { r.checked = r.value === cur.side; });
+    all("input[name=unit]").forEach(function (r) { r.checked = (r.value === "f") === !!cur.fahrenheit; });
+    drawGpus();
     $("scale").value = String(cur.scale);
     $("refreshSeconds").value = String(cur.refreshSeconds);
     deps();
@@ -61,6 +63,7 @@
   });
   all("input[name=theme]").forEach(function (r) { r.addEventListener("change", function () { send(Object.assign({}, cur, { theme: r.value })); }); });
   all("input[name=side]").forEach(function (r) { r.addEventListener("change", function () { send(Object.assign({}, cur, { side: r.value, pos: null })); }); });
+  all("input[name=unit]").forEach(function (r) { r.addEventListener("change", function () { send(Object.assign({}, cur, { fahrenheit: r.value === "f" })); }); });
   $("scale").addEventListener("input", function () { send(Object.assign({}, cur, { scale: parseFloat($("scale").value) }), false); });
   $("scale").addEventListener("change", function () { say("Saved ✓"); });
   $("refreshSeconds").addEventListener("change", function () { send(Object.assign({}, cur, { refreshSeconds: parseInt($("refreshSeconds").value, 10) })); });
@@ -70,6 +73,25 @@
   $("autostart").addEventListener("change", function () {
     if (T) T.core.invoke("set_autostart", { on: $("autostart").checked }).then(function (on) { $("autostart").checked = on; say(on ? "I'll start with your computer ✓" : "I won't start by myself ✓"); });
   });
+
+  // ---- graphics cards: a switch per card, only when there is more than one
+  var cards = null;
+  function drawGpus() {
+    if (!cards || !cur) return;
+    var off = cur.gpusOff || [];
+    $("gpuList").innerHTML = !cards.length ? '<div class="row"><span class="label muted">No graphics card here shares its numbers.</span></div>'
+      : cards.length < 2 ? "" : cards.map(function (g, i) {
+        return '<label class="row dep' + (cur.showGpu ? "" : " off") + '" data-needs="showGpu"><span class="label">' + esc(g.name) + '</span><input type="checkbox" class="sw" data-gpu="' + i + '"' + (off.indexOf(g.id) < 0 ? " checked" : "") + '></label>';
+      }).join("");
+    all("[data-gpu]").forEach(function (box) {
+      box.addEventListener("change", function () {
+        var id = cards[+box.getAttribute("data-gpu")].id, next = (cur.gpusOff || []).filter(function (x) { return x !== id; });
+        if (!box.checked) next.push(id);
+        send(Object.assign({}, cur, { gpusOff: next }));
+      });
+    });
+  }
+  function loadGpus() { return (T ? T.core.invoke("list_gpus") : Promise.resolve(window.gmTestGpus || [])).then(function (l) { cards = l || []; drawGpus(); }); }
 
   // ---- drive picker (an in-page dialog, never the browser's own boxes)
   var known = [];
@@ -197,10 +219,12 @@
   // browser test page hooks
   window.gmFill = fill;
   window.gmLoadDrives = loadDrives;
+  window.gmLoadGpus = loadGpus;
   window.gmProgress = progress;
   if (T) {
     T.core.invoke("get_state").then(fill);
     loadDrives();
+    loadGpus();
     T.event.listen("update-progress", function (ev) { progress(ev.payload); });
     // keep in step when the tray menu changes a setting
     T.event.listen("stats", function (ev) { if (cur && JSON.stringify(ev.payload.settings) !== JSON.stringify(cur)) controls(ev.payload.settings); });

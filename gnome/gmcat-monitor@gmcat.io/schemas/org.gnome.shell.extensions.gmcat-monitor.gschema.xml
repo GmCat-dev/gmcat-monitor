@@ -23,5 +23,8 @@
     <key name="drives" type="as"><default>[]</default><summary>Which drives to show (where they are mounted); empty = the main drive</summary></key>
     <key name="skip-version" type="s"><default>''</default><summary>Update the person chose to skip (Check for updates won't offer it again)</summary></key>
     <key name="refresh-seconds" type="i"><range min="1" max="10"/><default>2</default><summary>Seconds between updates</summary></key>
+    <key name="show-gpu" type="b"><default>false</default><summary>Show graphics cards on the desktop panel</summary></key>
+    <key name="gpus-off" type="as"><default>[]</default><summary>Graphics cards switched off in Settings</summary></key>
+    <key name="fahrenheit" type="b"><default>false</default><summary>Temperatures in Fahrenheit</summary></key>
   </schema>
 </schemalist>

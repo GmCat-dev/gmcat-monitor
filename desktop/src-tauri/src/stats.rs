@@ -24,6 +24,8 @@ pub struct Snapshot {
     pub hist_mem: Vec<f64>,
     pub hist_swap: Vec<f64>,
     pub top: Vec<(String, u64)>,
+    pub cpu_temp: Option<f64>, // Celsius; None where the system does not share it
+    pub gpus: Vec<crate::gpu::Gpu>, // filled in by the ticker when "Show graphics card" is on
     pub drives: Vec<crate::drives::Drive>, // filled in by the ticker when "Show drives" is on
 }
 
@@ -34,13 +36,14 @@ pub struct Stats {
     prev_pages: Option<(u64, std::time::Instant)>,
     tick: u64,
     top: Vec<(String, u64)>,
+    heat: crate::heat::CpuHeat,
 }
 
 impl Stats {
     pub fn new() -> Self {
         let sys = System::new_with_specifics(
             RefreshKind::nothing().with_cpu(CpuRefreshKind::nothing().with_cpu_usage()).with_memory(MemoryRefreshKind::everything()));
-        Stats { sys, hist: Default::default(), swap_rates: VecDeque::new(), prev_pages: None, tick: 0, top: vec![] }
+        Stats { sys, hist: Default::default(), swap_rates: VecDeque::new(), prev_pages: None, tick: 0, top: vec![], heat: Default::default() }
     }
 
     pub fn update(&mut self) -> Snapshot {
@@ -81,6 +84,8 @@ impl Stats {
             hist_mem: self.hist[1].iter().copied().collect(),
             hist_swap: self.hist[2].iter().copied().collect(),
             top: self.top.clone(),
+            cpu_temp: self.heat.read(),
+            gpus: vec![],
             drives: vec![],
         }
     }

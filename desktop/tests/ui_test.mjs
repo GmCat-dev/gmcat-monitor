@@ -92,6 +92,28 @@ await pg.evaluate(p => window.gmRender(p), sample('happy', 'gmcat', { drives: [D
 ok(await pg.evaluate(() => document.querySelectorAll('.drive').length) === 1, 'unpicking drives removes their cards');
 await pg.evaluate(p => window.gmRender(p), sample('happy', 'gmcat', { drives: [{ ...DRV[0], name: '<b>x</b>' }], settings: { ...base, showDrives: true } }));
 ok(await pg.evaluate(() => document.querySelector('.drive .name').textContent) === '<b>x</b>', 'drive names shown as text, never as code');
+// temperatures + graphics cards
+const GPU = [
+  { id: 'a#0', name: 'RTX 3070 Ti Laptop', asleep: false, usage: 99, temp: 76, memUsed: 2.1e9, memTotal: 8.59e9, power: 124.9, fan: null, hist: hist(75) },
+  { id: 'b#0', name: '<i>Intel UHD Graphics 770</i>', asleep: true, usage: null, temp: null, memUsed: null, memTotal: null, power: null, fan: null, hist: [0, 0] }];
+await pg.evaluate(p => window.gmRender(p), sample('happy', 'gmcat', { gpus: GPU }));
+ok(await pg.evaluate(() => document.querySelectorAll('.gpu').length === 0 && document.querySelector('.temp').textContent === ''), 'no graphics cards while the switch is off, no temperature when unknown');
+for (const theme of ['gmcat', 'plain']) {
+  await pg.setViewport({ width: 300, height: 1150 });
+  await pg.evaluate(p => window.gmRender(p), sample('happy', theme, { cpu: 100, cpuTemp: 91, gpus: GPU, drives: [DRV[0]], settings: { ...base, theme, showGpu: true, showDrives: true, drives: [DRV[0].id] } }));
+  await new Promise(r => setTimeout(r, 300));
+  await pg.screenshot({ path: `${out}/panel-${theme}-gpu.png` });
+  const g = await pg.evaluate(() => [...document.querySelectorAll('.gpu')].map(e => ({ t: e.querySelector('.temp').textContent, v: e.querySelector('.gval').textContent, m: e.querySelector('.model').textContent, more: e.querySelector('.more').textContent, h: e.getBoundingClientRect().height,
+    fits: [...e.querySelectorAll('.top span, .sub')].every(x => x.scrollWidth <= x.clientWidth + 1 || getComputedStyle(x).display === 'inline') && e.querySelector('.gval').getBoundingClientRect().right <= e.getBoundingClientRect().right })));
+  ok(g.length === 2 && g[0].t === '76°C' && g[0].v === '99%' && g[0].more === '2.0 of 8.0 GB · 125 W', `${theme}: card ${JSON.stringify(g[0])}`);
+  ok(g[1].v === '–' && g[1].more === 'Asleep to save power' && g[1].m.startsWith('<i>'), `${theme}: sleeping card ${JSON.stringify(g[1])}`);
+  ok(g[0].fits && g[0].h <= 138, `${theme}: fits the panel, height ${g[0].h}`);
+  const c = await pg.evaluate(() => { const e = document.querySelector('.card[data-k=cpu]'), n = e.querySelector('.name').getBoundingClientRect(), t = e.querySelector('.temp').getBoundingClientRect(), v = e.querySelector('.val').getBoundingClientRect(); return { t: e.querySelector('.temp').textContent, order: n.right <= t.left && t.right <= v.left }; });
+  ok(c.t === '91°C' && c.order, `${theme}: processor temperature between name and % ${JSON.stringify(c)}`);
+  ok(await pg.evaluate(() => { const y = s => document.querySelector(s).getBoundingClientRect().top; return y('[data-k=swap]') < y('.gpu') && y('.gpu') < y('.drive'); }), `${theme}: Swap, graphics, drives`);
+}
+await pg.evaluate(p => window.gmRender(p), sample('happy', 'gmcat', { cpuTemp: 62.4, gpus: [GPU[0]], settings: { ...base, showGpu: true, fahrenheit: true } }));
+ok(await pg.evaluate(() => [...document.querySelectorAll('.temp')].map(e => e.textContent).join()) === '144°F,169°F', 'Fahrenheit');
 await pg.setViewport({ width: 300, height: 720 });
 // settings
 const sp = await b.newPage(); sp.on('pageerror', e => errs.push(e.message));
@@ -110,7 +132,7 @@ for (const os of ['windows', 'macos']) {
 }
 await sp.goto(base_url + '/settings.html');
 await fillS();
-ok(await sp.evaluate(() => [...document.querySelectorAll('.group-title')].map(e => e.textContent).join('|')) === 'Look|Desktop panel|Drives|General|Updates', 'five groups in order');
+ok(await sp.evaluate(() => [...document.querySelectorAll('.group-title')].map(e => e.textContent).join('|')) === 'Look|Desktop panel|Graphics and heat|Drives|General|Updates', 'six groups in order');
 // dependent rows dim when their switch is off
 await fillS({ showDesktop: false });
 ok(await sp.evaluate(() => [...document.querySelectorAll('[data-needs=showDesktop]')].every(e => e.classList.contains('off'))), 'panel rows dim when the panel is off');
@@ -122,6 +144,18 @@ await sp.click('#putBack');
 ok(await sp.evaluate(() => document.getElementById('putBack').disabled), 'put back clicked');
 await sp.click('input[name=theme][value=plain]');
 ok(await sp.evaluate(() => document.getElementById('saved').textContent) === 'Saved ✓', 'style switch saves');
+// graphics and heat
+ok(await sp.evaluate(() => !document.querySelector('[data-key=showGpu]').checked && document.querySelector('input[name=unit]:checked').value === 'c'), 'graphics off and °C to start');
+await sp.evaluate(() => { window.gmTestGpus = []; return window.gmLoadGpus(); });
+ok(/No graphics card here/.test(await sp.evaluate(() => document.getElementById('gpuList').textContent)), 'says when there is no card');
+await sp.evaluate(() => { window.gmTestGpus = [{ id: 'a#0', name: 'RTX 4070' }]; return window.gmLoadGpus(); });
+ok(await sp.evaluate(() => document.getElementById('gpuList').textContent) === '', 'one card needs no list');
+await sp.evaluate(() => { window.gmTestGpus = [{ id: 'a#0', name: 'RTX 4070' }, { id: 'b#0', name: 'Intel UHD Graphics' }]; return window.gmLoadGpus(); });
+await sp.click('[data-key=showGpu]'); await sp.click('[data-gpu="1"]');
+ok(await sp.evaluate(() => !document.querySelector('[data-gpu="1"]').checked && document.querySelector('[data-gpu="0"]').checked), 'a second card can be switched off');
+await sp.click('input[name=unit][value=f]');
+ok(await sp.evaluate(() => document.getElementById('saved').textContent) === 'Saved ✓', 'unit saves');
+await sp.screenshot({ path: `${out}/settings-gpu.png`, fullPage: true });
 // drive switch + picker dialog
 await sp.evaluate(() => { window.gmTestDrives = [
   { id: 'C:\\', name: 'Windows (C:)', main: true, external: false, present: true, total: 512e9, free: 120e9 },
