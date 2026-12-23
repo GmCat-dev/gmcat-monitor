@@ -3,7 +3,7 @@
 <link rel="stylesheet" href="settings.css"></head>
 <body>
 <header class="top">
-  <img src="art/happy.png" alt="" class="logo">
+  <img src="art/happy.png" alt="" class="logo" id="logo">
   <div><h1>GmCat Monitor</h1><p id="ver" class="muted">Settings</p></div>
 </header>
 
@@ -23,8 +23,16 @@
         <label><input type="radio" name="theme" value="plain"><span>Plain</span></label>
       </div>
     </div>
+    <div class="row" id="catRow">
+      <span class="label">Cat</span>
+      <div class="cats" role="radiogroup" aria-label="Cat">
+        <label><input type="radio" name="friend" value="gmcat"><span><img src="art/happy.png" alt="">GmCat</span></label>
+        <label><input type="radio" name="friend" value="sage"><span><img src="art/sage/happy.png" alt="">Sage</span></label>
+        <label><input type="radio" name="friend" value="biscuit"><span><img src="art/biscuit/happy.png" alt="">Biscuit</span></label>
+      </div>
+    </div>
   </div>
-  <p class="group-note">GmCat shows a pixel cat whose mood follows your computer.</p>
+  <p class="group-note">The GmCat style shows a pixel cat whose mood follows your computer.</p>
 
   <h2 class="group-title" id="g-desk">Desktop panel</h2>
   <div class="group" role="group" aria-labelledby="g-desk">

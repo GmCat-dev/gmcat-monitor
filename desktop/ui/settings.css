@@ -54,6 +54,16 @@ h1 { margin: 0; font-size: 21px; font-weight: 700; }
 .seg input:checked + span { background: var(--card); box-shadow: 0 1px 3px rgba(0,0,0,.18); font-weight: 600; }
 .seg input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 1px; }
 
+/* the two cats, as picture buttons */
+.cats { display: flex; gap: 8px; flex: none; }
+.cats label { position: relative; }
+.cats input { position: absolute; opacity: 0; inset: 0; margin: 0; width: 100%; height: 100%; cursor: pointer; }
+.cats span { display: flex; flex-direction: column; align-items: center; gap: 3px; min-width: 78px; padding: 7px 10px 5px; border-radius: 10px; background: var(--soft); border: 2px solid transparent; font-size: 13.5px; }
+.cats img { width: 48px; height: 48px; }
+.cats input:checked + span { border-color: var(--accent); font-weight: 600; }
+.cats input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 1px; }
+#catRow.off { opacity: .45; pointer-events: none; }
+
 select { font: inherit; padding: 6px 8px; border-radius: 8px; border: 1px solid var(--line); background: var(--soft); color: var(--ink); }
 input[type=range] { width: 150px; accent-color: var(--accent); }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }

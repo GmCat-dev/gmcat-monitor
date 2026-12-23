@@ -4,7 +4,7 @@
   var ACCENT = { sleepy: "#8f93b8", happy: "#b8bde8", busy: "#7fb6ff", stressed: "#f2c14e", overload: "#ef5b5b", swapping: "#8fdc5a" };
   var HISTORY = 90;
   var panel = document.getElementById("panel"), cat = document.getElementById("cat"), line = document.getElementById("line");
-  var shownMood = "happy", movable = false;
+  var shownCat = "art/happy.png", movable = false;
   function level(p) { return p < 60 ? [95, 209, 104] : p < 80 ? [242, 193, 78] : p < 92 ? [240, 138, 75] : [239, 91, 91]; }
   function rgb(c, a) { return "rgba(" + c[0] + "," + c[1] + "," + c[2] + "," + (a == null ? 1 : a) + ")"; }
   function gb(b) { return (b / 1073741824).toFixed(1); }
@@ -111,11 +111,12 @@
     }
   }
 
-  function setMood(m) {
-    if (m === shownMood) return;
-    shownMood = m;
+  function setMood(m, friend) {
+    var src = "art/" + (friend === "sage" || friend === "biscuit" ? friend + "/" : "") + m + ".png";
+    if (src === shownCat) return;
+    shownCat = src;
     cat.style.opacity = 0;
-    setTimeout(function () { cat.src = "art/" + m + ".png"; cat.style.opacity = 1; }, 160);
+    setTimeout(function () { cat.src = src; cat.style.opacity = 1; }, 160);
   }
 
   function render(p) {
@@ -125,7 +126,7 @@
     panel.style.setProperty("--k", s.scale);
     panel.style.setProperty("--accent", ACCENT[p.mood] || ACCENT.happy);
     panel.hidden = false;
-    setMood(p.mood);
+    setMood(p.mood, s.friend);
     line.textContent = themed ? p.line : "System · " + p.word;
     var cards = { cpu: [p.cpu, p.cores + " cores" + (p.load != null ? " · load " + p.load.toFixed(2) : ""), p.histCpu],
                   mem: [p.mem, gb(p.memUsed) + " of " + gb(p.memTotal) + " GB used", p.histMem],

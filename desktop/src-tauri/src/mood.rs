@@ -24,6 +24,28 @@ impl Mood {
     }
 }
 
+/// What the chosen cat says. Sage is the night side; Biscuit is the reporter of the GM Gazette.
+pub fn line(friend: &str, m: Mood) -> &'static str {
+    if friend == "biscuit" {
+        return match m {
+            Mood::Sleepy => "Slow news day. Napping.",
+            Mood::Happy => "Good news: all is calm.",
+            Mood::Busy => "Busy day in the newsroom.",
+            Mood::Stressed => "Extra! Getting sweaty…",
+            Mood::Overload => "Front page: I'm on fire!",
+            Mood::Swapping => "Swap story: I feel queasy.",
+        };
+    }
+    if friend != "sage" { return m.words().0; }
+    match m {
+        Mood::Sleepy => "GN. All quiet.",
+        Mood::Happy => "Calm as moonlight.",
+        Mood::Busy => "Working the night shift.",
+        Mood::Stressed => "Long night. Getting sweaty…",
+        Mood::Overload | Mood::Swapping => m.words().0,
+    }
+}
+
 pub struct Inputs { pub cpu_avg: f64, pub mem: f64, pub swap: f64, pub swap_rate_avg: Option<f64> }
 
 pub struct MoodKeeper { pub mood: Mood, cand: Option<Mood>, count: u32, quiet_secs: f64 }
@@ -60,6 +82,13 @@ mod tests {
     use super::*;
     fn inp(c: f64, m: f64, s: f64, r: Option<f64>) -> Inputs { Inputs { cpu_avg: c, mem: m, swap: s, swap_rate_avg: r } }
 
+    #[test]
+    fn each_cat_has_her_own_lines() {
+        assert_eq!(line("gmcat", Mood::Happy), "Purring along.");
+        assert_eq!(line("sage", Mood::Happy), "Calm as moonlight.");
+        assert_eq!(line("biscuit", Mood::Happy), "Good news: all is calm.");
+        assert_eq!(line("sage", Mood::Overload), "On fire! Too much going on.");
+    }
     #[test]
     fn levels() {
         assert_eq!(wanted(&inp(10.0, 60.0, 0.0, None), 0.0), Mood::Happy);

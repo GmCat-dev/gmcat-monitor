@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="wp_desc">GmCat watches your phone\'s memory, swap, battery and heat on your home screen.</string>
-    <string name="widget_desc">GmCat\'s mood plus memory, swap and battery.</string>
+    <string name="widget_desc">GmCat\'s mood and three numbers in one row.</string>
+    <string name="widget_more_desc">All the readings, with charging and network speed. Pick the ones you want.</string>
 </resources>

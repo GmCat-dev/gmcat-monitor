@@ -33,7 +33,8 @@ public class StatusService extends Service {
 
     @Override public void onDestroy() { h.removeCallbacks(tick); super.onDestroy(); }
 
-    private void post() { getSystemService(NotificationManager.class).notify(1, build()); }
+    private void post() { getSystemService(NotificationManager.class).notify(1, build()); if (++n % 6 == 0) CatWidget.refreshAll(this); }
+    private int n;
 
     private Notification build() {
         Stats s = Stats.get(); s.update(this);
@@ -42,14 +43,14 @@ public class StatusService extends Service {
         String text = "Memory " + Math.round(s.mem) + "%"
                 + (s.swapKnown && s.swapTotal > 0 ? " · Swap " + Math.round(s.swap) + "%" : "")
                 + (s.battery >= 0 ? " · Battery " + Math.round(s.battery) + "%" : "")
-                + (s.temp >= 0 ? " · " + Math.round(s.temp) + "°C" : "");
+                + (s.temp >= 0 ? " · " + s.tempText(this) : "");
         Notification.Builder b = new Notification.Builder(this, CH)
                 .setSmallIcon(R.drawable.ic_stat_cat)
-                .setContentTitle(themed ? MoodKeeper.line(mood) : "Status: " + MoodKeeper.word(mood))
+                .setContentTitle(themed ? MoodKeeper.line(this, mood) : "Status: " + MoodKeeper.word(mood))
                 .setContentText(text)
                 .setOngoing(true).setOnlyAlertOnce(true).setShowWhen(false)
                 .setContentIntent(PendingIntent.getActivity(this, 0, new Intent(this, MainActivity.class), PendingIntent.FLAG_IMMUTABLE));
-        if (themed) b.setLargeIcon(BitmapFactory.decodeResource(getResources(), MoodKeeper.art(mood)));
+        if (themed) b.setLargeIcon(BitmapFactory.decodeResource(getResources(), MoodKeeper.art(this, mood)));
         return b.build();
     }
 }

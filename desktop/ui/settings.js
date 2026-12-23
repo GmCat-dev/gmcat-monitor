@@ -22,6 +22,7 @@
     cur = set;
     all("[data-key]").forEach(function (el) { el.checked = !!cur[el.getAttribute("data-key")]; });
     all("input[name=theme]").forEach(function (r) { r.checked = r.value === cur.theme; });
+    all("input[name=friend]").forEach(function (r) { r.checked = r.value === (cur.friend || "gmcat"); });
     all("input[name=side]").forEach(function (r) { r.checked = r.value === cur.side; });
     all("input[name=unit]").forEach(function (r) { r.checked = (r.value === "f") === !!cur.fahrenheit; });
     drawGpus();
@@ -39,6 +40,9 @@
       if (el.tagName === "BUTTON") el.disabled = !on;
     });
     $("putBack").disabled = !cur.pos;
+    $("catRow").classList.toggle("off", cur.theme !== "gmcat"); // the plain style has no cat
+    all("input[name=friend]").forEach(function (r) { r.disabled = cur.theme !== "gmcat"; });
+    $("logo").src = $("updCat").src = "art/" + (cur.friend === "sage" || cur.friend === "biscuit" ? cur.friend + "/" : "") + "happy.png";
     pickedText();
   }
   function fill(st) {
@@ -62,6 +66,7 @@
     el.addEventListener("change", function () { var n = Object.assign({}, cur); n[el.getAttribute("data-key")] = el.checked; send(n); });
   });
   all("input[name=theme]").forEach(function (r) { r.addEventListener("change", function () { send(Object.assign({}, cur, { theme: r.value })); }); });
+  all("input[name=friend]").forEach(function (r) { r.addEventListener("change", function () { send(Object.assign({}, cur, { friend: r.value })); }); });
   all("input[name=side]").forEach(function (r) { r.addEventListener("change", function () { send(Object.assign({}, cur, { side: r.value, pos: null })); }); });
   all("input[name=unit]").forEach(function (r) { r.addEventListener("change", function () { send(Object.assign({}, cur, { fahrenheit: r.value === "f" })); }); });
   $("scale").addEventListener("input", function () { send(Object.assign({}, cur, { scale: parseFloat($("scale").value) }), false); });

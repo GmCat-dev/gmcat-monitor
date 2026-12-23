@@ -6,6 +6,11 @@
       <default>'gmcat'</default>
       <summary>Look: GmCat (mood cat) or plain</summary>
     </key>
+    <key name="friend" type="s">
+      <choices><choice value="gmcat"/><choice value="sage"/><choice value="biscuit"/></choices>
+      <default>'gmcat'</default>
+      <summary>Who the mood cat is: GmCat, Sage or Biscuit</summary>
+    </key>
     <key name="show-panel" type="b"><default>true</default><summary>Show in the top bar</summary></key>
     <key name="panel-numbers" type="b"><default>true</default><summary>Show numbers in the top bar</summary></key>
     <key name="show-desktop" type="b"><default>true</default><summary>Show on the desktop</summary></key>

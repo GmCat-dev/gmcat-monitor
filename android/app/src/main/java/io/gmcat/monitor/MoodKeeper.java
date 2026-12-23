@@ -1,5 +1,7 @@
 package io.gmcat.monitor;
 
+import android.content.Context;
+
 /** The cat's mood on a phone. A new mood must hold for 2 updates before she changes (no flicker). */
 public final class MoodKeeper {
     public static final String[] KEYS = {"sleepy", "happy", "busy", "stressed", "overload", "swapping"};
@@ -24,7 +26,24 @@ public final class MoodKeeper {
         return mood;
     }
 
-    public static String line(String mood) {
+    /** What the chosen cat says. Sage is the night side; Biscuit is the reporter of the GM Gazette and talks in headlines. */
+    public static String line(Context c, String mood) {
+        if (Prefs.friend(c).equals("sage")) switch (mood) {
+            case "sleepy": return "GN. Napping while you charge.";
+            case "busy": return "Working the night shift.";
+            case "stressed": return "Long night. Getting sweaty…";
+            case "overload": return "On fire! Very busy or hot.";
+            case "swapping": return "Swap is making me queasy.";
+            default: return "Calm as moonlight.";
+        }
+        if (Prefs.friend(c).equals("biscuit")) switch (mood) {
+            case "sleepy": return "Off duty while you charge.";
+            case "busy": return "Busy day in the newsroom.";
+            case "stressed": return "Extra! Getting sweaty…";
+            case "overload": return "Front page: I'm on fire!";
+            case "swapping": return "Swap story: I feel queasy.";
+            default: return "Good news: all is calm.";
+        }
         switch (mood) {
             case "sleepy": return "Napping while you charge.";
             case "busy": return "Working hard.";
@@ -42,7 +61,18 @@ public final class MoodKeeper {
         }
     }
 
-    public static int art(String mood) {
+    public static int art(Context c, String mood) { return art(Prefs.friend(c), mood); }
+    public static int art(String friend, String mood) {
+        if (friend.equals("sage")) switch (mood) {
+            case "sleepy": return R.drawable.sage_sleepy; case "busy": return R.drawable.sage_busy;
+            case "stressed": return R.drawable.sage_stressed; case "overload": return R.drawable.sage_overload;
+            case "swapping": return R.drawable.sage_swapping; default: return R.drawable.sage_happy;
+        }
+        if (friend.equals("biscuit")) switch (mood) {
+            case "sleepy": return R.drawable.biscuit_sleepy; case "busy": return R.drawable.biscuit_busy;
+            case "stressed": return R.drawable.biscuit_stressed; case "overload": return R.drawable.biscuit_overload;
+            case "swapping": return R.drawable.biscuit_swapping; default: return R.drawable.biscuit_happy;
+        }
         switch (mood) {
             case "sleepy": return R.drawable.cat_sleepy; case "busy": return R.drawable.cat_busy;
             case "stressed": return R.drawable.cat_stressed; case "overload": return R.drawable.cat_overload;

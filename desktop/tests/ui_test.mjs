@@ -47,6 +47,14 @@ for (const [mood, theme] of [['happy', 'gmcat'], ['overload', 'gmcat'], ['sleepy
   ok(JSON.stringify(st.vals) === '["34%","65%","68%"]', `values ${st.vals}`);
   ok(theme === 'gmcat' ? st.line.length > 5 : st.line.startsWith('System ·'), `line ${st.line}`);
 }
+// Sage: her own pictures for every mood, and back to GmCat
+for (const [friend, dir] of [['sage', 'art/sage/'], ['biscuit', 'art/biscuit/'], ['gmcat', 'art/'], [undefined, 'art/']]) for (const mood of ['sleepy', 'happy', 'busy', 'stressed', 'overload', 'swapping']) {
+  await pg.evaluate(p => window.gmRender(p), sample(mood, 'gmcat', { settings: { ...sample(mood, 'gmcat').settings, friend } }));
+  await new Promise(r => setTimeout(r, 450));
+  const c = await pg.evaluate(() => { const i = document.getElementById('cat'); return [i.getAttribute('src'), i.naturalWidth]; });
+  ok(c[0] === dir + mood + '.png' && c[1] > 0, `${friend} ${mood}: ${c}`);
+  if (friend && friend !== 'gmcat') await pg.screenshot({ path: `${out}/panel-${friend}-${mood}.png` });
+}
 await pg.evaluate(p => window.gmRender(p), sample('happy', 'gmcat', { swapTotal: 0, swap: 0 }));
 ok(await pg.evaluate(() => document.querySelectorAll('.val')[2].textContent) === '–', 'no swap shows a dash');
 await pg.evaluate(p => window.gmRender(p), sample('happy', 'gmcat', { settings: { ...sample('happy', 'gmcat').settings, scale: 0.7 } }));
@@ -140,6 +148,18 @@ await fillS();
 ok(await sp.evaluate(() => document.getElementById('putBack').disabled && !document.querySelector('[data-key=locked]').checked), 'put back off when not moved; unlocked by default');
 await fillS({ pos: [200, 120], locked: true });
 ok(await sp.evaluate(() => !document.getElementById('putBack').disabled && document.querySelector('[data-key=locked]').checked), 'put back on after a drag; lock shows');
+// the Cat row: picks a cat, shows her at the top, dims in the plain style
+await fillS({ friend: 'sage' });
+ok(await sp.evaluate(() => document.querySelector('input[name=friend]:checked').value === 'sage' && document.getElementById('logo').getAttribute('src') === 'art/sage/happy.png'), 'Sage picked and shown at the top');
+await sp.screenshot({ path: `${out}/settings-sage.png` });
+await sp.click('input[name=friend][value=biscuit]');
+ok(await sp.evaluate(() => document.getElementById('logo').getAttribute('src') === 'art/biscuit/happy.png' && document.documentElement.scrollWidth <= innerWidth), 'Biscuit picked; the row fits');
+await sp.screenshot({ path: `${out}/settings-biscuit.png` });
+await sp.click('input[name=friend][value=gmcat]');
+ok(await sp.evaluate(() => document.getElementById('logo').getAttribute('src') === 'art/happy.png'), 'tapping GmCat brings her back');
+await fillS({ theme: 'plain' });
+ok(await sp.evaluate(() => document.getElementById('catRow').classList.contains('off') && document.querySelector('input[name=friend]').disabled), 'no cat choice in the plain style');
+await fillS({ pos: [200, 120], locked: true });
 await sp.click('#putBack');
 ok(await sp.evaluate(() => document.getElementById('putBack').disabled), 'put back clicked');
 await sp.click('input[name=theme][value=plain]');

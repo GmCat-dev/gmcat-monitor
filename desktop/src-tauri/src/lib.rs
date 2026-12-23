@@ -65,7 +65,7 @@ struct Payload {
 }
 
 fn payload(s: &Shared) -> Payload {
-    let (line, word) = s.mood.words();
+    let (line, word) = (mood::line(&s.settings.friend, s.mood), s.mood.words().1);
     Payload { snap: s.last.clone(), mood: s.mood.key(), line, word, settings: s.settings.clone() }
 }
 
@@ -75,15 +75,29 @@ fn size_text(b: u64) -> String {
     if b >= 1073741824 { format!("{} GB", gb(b)) } else { format!("{} MB", b / 1048576) }
 }
 
-fn mood_icon(m: Mood) -> Image<'static> {
-    let bytes: &[u8] = match m {
+fn mood_icon(m: Mood, friend: &str) -> Image<'static> {
+    let bytes: &[u8] = if friend == "biscuit" { match m {
+        Mood::Sleepy => include_bytes!("../tray/biscuit-sleepy-64.png"),
+        Mood::Happy => include_bytes!("../tray/biscuit-happy-64.png"),
+        Mood::Busy => include_bytes!("../tray/biscuit-busy-64.png"),
+        Mood::Stressed => include_bytes!("../tray/biscuit-stressed-64.png"),
+        Mood::Overload => include_bytes!("../tray/biscuit-overload-64.png"),
+        Mood::Swapping => include_bytes!("../tray/biscuit-swapping-64.png"),
+    } } else if friend == "sage" { match m {
+        Mood::Sleepy => include_bytes!("../tray/sage-sleepy-64.png"),
+        Mood::Happy => include_bytes!("../tray/sage-happy-64.png"),
+        Mood::Busy => include_bytes!("../tray/sage-busy-64.png"),
+        Mood::Stressed => include_bytes!("../tray/sage-stressed-64.png"),
+        Mood::Overload => include_bytes!("../tray/sage-overload-64.png"),
+        Mood::Swapping => include_bytes!("../tray/sage-swapping-64.png"),
+    } } else { match m {
         Mood::Sleepy => include_bytes!("../tray/sleepy-64.png"),
         Mood::Happy => include_bytes!("../tray/happy-64.png"),
         Mood::Busy => include_bytes!("../tray/busy-64.png"),
         Mood::Stressed => include_bytes!("../tray/stressed-64.png"),
         Mood::Overload => include_bytes!("../tray/overload-64.png"),
         Mood::Swapping => include_bytes!("../tray/swapping-64.png"),
-    };
+    } };
     Image::from_bytes(bytes).expect("tray art")
 }
 
@@ -264,7 +278,7 @@ fn apply_settings(app: &AppHandle, new: Settings) {
     if let Some(ui) = app.state::<UiState>().0.lock().unwrap().clone() {
         let _ = ui.look.set_checked(new.theme == "gmcat");
         let _ = ui.desk.set_checked(new.show_desktop);
-        let _ = ui.tray.set_icon(Some(if new.theme == "gmcat" { mood_icon(mood) } else { bars_icon(&snap) }));
+        let _ = ui.tray.set_icon(Some(if new.theme == "gmcat" { mood_icon(mood, &new.friend) } else { bars_icon(&snap) }));
         #[cfg(target_os = "macos")]
         let _ = ui.tray.set_title(if new.tray_numbers { Some(numbers(&snap)) } else { None });
     }
@@ -404,7 +418,7 @@ fn build_tray(app: &AppHandle, set: &Settings) -> tauri::Result<Ui> {
         &look, &desk, &settings_i, &PredefinedMenuItem::separator(app)?, &quit,
     ])?;
     let tray = TrayIconBuilder::with_id("main")
-        .icon(mood_icon(Mood::Happy))
+        .icon(mood_icon(Mood::Happy, &set.friend))
         .tooltip("GmCat Monitor")
         .menu(&menu)
         .show_menu_on_left_click(true)
@@ -427,11 +441,11 @@ fn on_menu(app: &AppHandle, id: &str) {
 fn refresh_tray(ui: &Ui, p: &Payload, icon_key: &mut String) {
     let s = &p.snap;
     let themed = p.settings.theme == "gmcat";
-    let key = if themed { p.mood.to_string() } else { format!("bars{:.0}-{:.0}-{:.0}", s.cpu / 5.0, s.mem / 5.0, s.swap / 5.0) };
+    let key = if themed { format!("{} {}", p.settings.friend, p.mood) } else { format!("bars{:.0}-{:.0}-{:.0}", s.cpu / 5.0, s.mem / 5.0, s.swap / 5.0) };
     if *icon_key != key {
         let mood = match p.mood { "sleepy" => Mood::Sleepy, "busy" => Mood::Busy, "stressed" => Mood::Stressed,
                                   "overload" => Mood::Overload, "swapping" => Mood::Swapping, _ => Mood::Happy };
-        let _ = ui.tray.set_icon(Some(if themed { mood_icon(mood) } else { bars_icon(s) }));
+        let _ = ui.tray.set_icon(Some(if themed { mood_icon(mood, &p.settings.friend) } else { bars_icon(s) }));
         *icon_key = key;
     }
     let head = if themed { p.line.to_string() } else { format!("Status: {}", p.word) };

@@ -6,6 +6,7 @@ use std::path::PathBuf;
 #[serde(default, rename_all = "camelCase")]
 pub struct Settings {
     pub theme: String,          // "gmcat" | "plain"
+    pub friend: String,         // who the mood cat is: "gmcat" | "sage" | "biscuit"
     pub show_desktop: bool,
     pub side: String,           // "right" | "left"
     pub scale: f64,             // 0.7 .. 1.6
@@ -25,7 +26,7 @@ pub struct Settings {
 
 impl Default for Settings {
     fn default() -> Self {
-        Settings { theme: "gmcat".into(), show_desktop: true, side: "right".into(), scale: 1.0, refresh_seconds: 2,
+        Settings { theme: "gmcat".into(), friend: "gmcat".into(), show_desktop: true, side: "right".into(), scale: 1.0, refresh_seconds: 2,
                    tray_numbers: true, pin_to_wallpaper: false, welcomed: false, locked: false, pos: None,
                    show_drives: false, drives: vec![], show_gpu: false, gpus_off: vec![], fahrenheit: false, skip_version: None }
     }
@@ -34,6 +35,7 @@ impl Default for Settings {
 impl Settings {
     pub fn clean(mut self) -> Self {
         if self.theme != "plain" { self.theme = "gmcat".into(); }
+        if !["sage", "biscuit"].contains(&self.friend.as_str()) { self.friend = "gmcat".into(); }
         if self.side != "left" { self.side = "right".into(); }
         self.scale = self.scale.clamp(0.7, 1.6);
         self.refresh_seconds = self.refresh_seconds.clamp(1, 10);

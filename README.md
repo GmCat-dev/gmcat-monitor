@@ -2,7 +2,7 @@
 
 See how hard your computer is working: processor, memory and swap, in your tray / menu bar / top bar and on your
 desktop. A little GmCat changes mood as things get busy (napping, purring, working hard, sweaty, on fire, queasy),
-or pick the plain look.
+or pick the plain look. Sage or Biscuit can sit there instead of GmCat, each with their own moods and words.
 
 Optional: turn on **Show drives** in Settings and pick drives (inside or plugged in) to see how full each one is, under
 the other cards.
@@ -21,6 +21,7 @@ graphics are. The processor's temperature shows by itself on Linux and Mac. Wind
 |---|---|---|
 | `gnome/` | Linux GNOME Shell extension (top bar + desktop panel) | GJS, GNOME Shell 3.36 and 42 |
 | `desktop/` | Windows, Mac and Linux app (tray / menu bar + desktop panel + Settings) | Tauri 2 (Rust + web view) |
+| `android/` | Android app (live wallpaper, widgets, notification) | Java |
 | `art/` | The GmCat mood pictures | |
 
 ## Check a download

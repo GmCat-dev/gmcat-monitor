@@ -13,16 +13,18 @@ public class PanelView extends View {
     @Override protected void onAttachedToWindow() { super.onAttachedToWindow(); post(tick); }
     @Override protected void onDetachedFromWindow() { removeCallbacks(tick); super.onDetachedFromWindow(); }
 
+    /** The whole phone screen in small, drawn exactly as the live wallpaper draws it. */
     @Override protected void onDraw(Canvas c) {
-        int w = getWidth(), h = getHeight();
-        bg.draw(getContext(), c, w, h);
-        float dp = getResources().getDisplayMetrics().density;
-        boolean themed = Prefs.themed(getContext());
-        float pw = Math.min(w * 0.62f, 200 * dp * Prefs.scale(getContext()));
-        float ph = r.height(pw, dp, themed);
-        if (ph > h - 16 * dp) { pw = pw * (h - 16 * dp) / ph; ph = r.height(pw, dp, themed); }
-        float x = Prefs.left(getContext()) ? 12 * dp : w - pw - 12 * dp;
+        android.graphics.Point p = new android.graphics.Point();
+        getContext().getSystemService(android.view.WindowManager.class).getDefaultDisplay().getRealSize(p);
+        float k = Math.min((float) getWidth() / p.x, (float) getHeight() / p.y), dp = getResources().getDisplayMetrics().density;
+        c.translate((getWidth() - p.x * k) / 2, (getHeight() - p.y * k) / 2);
+        c.scale(k, k);
+        android.graphics.Path round = new android.graphics.Path();
+        round.addRoundRect(0, 0, p.x, p.y, 36 * dp, 36 * dp, android.graphics.Path.Direction.CW); c.clipPath(round);
+        bg.draw(getContext(), c, p.x, p.y);
         Stats s = Stats.get();
-        r.draw(c, x, (h - ph) / 2, pw, dp, themed, s, s.mood.mood);
+        r.clear = Prefs.clearPanel(getContext()); r.under = bg.bitmap();
+        r.drawAll(c, r.places(Layout.load(getContext()), p.x, p.y, dp), dp, s, s.live);
     }
 }

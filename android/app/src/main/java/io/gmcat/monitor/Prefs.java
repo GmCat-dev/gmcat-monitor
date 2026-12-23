@@ -6,8 +6,16 @@ import android.content.SharedPreferences;
 public final class Prefs {
     public static SharedPreferences of(Context c) { return c.getSharedPreferences("gmcat-monitor", Context.MODE_PRIVATE); }
     public static boolean themed(Context c) { return of(c).getBoolean("themed", true); }
+    /** who sits on the monitor: "gmcat", "sage" or "biscuit" */
+    public static String friend(Context c) { String f = of(c).getString("friend", "gmcat"); return f.equals("sage") || f.equals("biscuit") ? f : "gmcat"; }
     public static boolean left(Context c) { return of(c).getBoolean("left", false); }
     public static float scale(Context c) { return of(c).getFloat("scale", 1f); }
-    public static String photo(Context c) { return of(c).getString("photo", null); }
+    /** Up to 0.2.8 the picture was only a link to the original. Picture.migrate() turns it into our own copy. */
+    public static String oldPhotoLink(Context c) { return of(c).getString("photo", null); }
     public static boolean notify(Context c) { return of(c).getBoolean("notify", false); }
+    public static boolean clearPanel(Context c) { return of(c).getBoolean("clearPanel", false); }
+    public static boolean clearWidget(Context c) { return of(c).getBoolean("clearWidget", false); }
+    public static boolean fahrenheit(Context c) { return of(c).getBoolean("fahrenheit", false); }
+    /** extra readings: "power", "net", "uptime", "health" */
+    public static boolean extra(Context c, String k) { return of(c).getBoolean("x_" + k, true); }
 }

@@ -84,8 +84,11 @@ function buildPrefsWidget() {
     const needs = (r, key) => { s.bind(key, r, 'sensitive', Gio.SettingsBindFlags.GET); return r; };
 
     // Look
-    let add = group(page, 'Look', 'GmCat shows a pixel cat whose mood follows your computer.');
+    let add = group(page, 'Look', 'The GmCat style shows a pixel cat whose mood follows your computer.');
     add(row('Style', null, combo('theme', [['gmcat', 'GmCat'], ['plain', 'Plain']])));
+    const who = add(row('Cat', null, combo('friend', [['gmcat', 'GmCat'], ['sage', 'Sage'], ['biscuit', 'Biscuit']])));
+    const catOn = () => { who.sensitive = s.get_string('theme') === 'gmcat'; }; // the plain style has no cat
+    s.connect('changed::theme', catOn); catOn();
 
     // Desktop panel
     add = group(page, 'Desktop panel');

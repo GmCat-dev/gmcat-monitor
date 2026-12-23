@@ -25,6 +25,15 @@ const MOOD_LINES = {
     overload: ['On fire! Too much going on.',    'Overloaded'],
     swapping: ['Swap is making me queasy.',      'Swapping a lot'],
 };
+// the friends' own lines; a missing one is shared with GmCat
+const FRIEND_LINES = { gmcat: {}, sage: { // the night side of GmCat
+    sleepy: 'GN. All quiet.', happy: 'Calm as moonlight.', busy: 'Working the night shift.', stressed: 'Long night. Getting sweaty…',
+}, biscuit: { // the reporter of the GM Gazette
+    sleepy: 'Slow news day. Napping.', happy: 'Good news: all is calm.', busy: 'Busy day in the newsroom.', stressed: 'Extra! Getting sweaty…',
+    overload: "Front page: I'm on fire!", swapping: 'Swap story: I feel queasy.',
+} };
+let _friend = 'gmcat';        // who the mood cat is: gmcat, sage or biscuit (Settings > Cat)
+const moodLine = mood => FRIEND_LINES[_friend][mood] || MOOD_LINES[mood][0];
 const MOOD_ACCENT = {
     sleepy: '#8f93b8', happy: '#b8bde8', busy: '#7fb6ff',
     stressed: '#f2c14e', overload: '#ef5b5b', swapping: '#8fdc5a',
@@ -134,9 +143,10 @@ class MoodKeeper {
 
 const _icons = {};
 function moodIcon(mood) {
-    if (!_icons[mood])
-        _icons[mood] = Gio.FileIcon.new(Gio.File.new_for_path(`${Me.path}/art/${mood}.png`));
-    return _icons[mood];
+    const file = _friend === 'gmcat' ? mood : `${_friend}/${mood}`;
+    if (!_icons[file])
+        _icons[file] = Gio.FileIcon.new(Gio.File.new_for_path(`${Me.path}/art/${file}.png`));
+    return _icons[file];
 }
 
 const _shown = new WeakMap();
@@ -395,7 +405,7 @@ class GmCatMonitorIndicator extends PanelMenu.Button {
             this._swapItem.setSensitive(!this._ext.clearing && s.swapTotal > 0);
             if (this._menuCat) setMoodIcon(this._menuCat, mood);
             const themed = !!this._menuCat;
-            this._moodLabel.text = themed ? MOOD_LINES[mood][0] : `Status: ${MOOD_LINES[mood][1]}`;
+            this._moodLabel.text = themed ? moodLine(mood) : `Status: ${MOOD_LINES[mood][1]}`;
             this._moodSub.text = `${s.cores} cores · load ${s.load.map(x => x.toFixed(2)).join(' ')}`;
             const f = this._ext.settings.get_boolean('fahrenheit');
             this._rows.cpu.text = `${Math.round(s.cpu)}%` + (s.cpuTemp !== null ? ` · ${Sensors.degrees(s.cpuTemp, f)}` : '');
@@ -621,7 +631,7 @@ class GmCatMonitorDesktop extends St.BoxLayout {
     refresh() {
         const s = this._ext.stats, mood = this._ext.mood.mood;
         if (this._cat) setMoodIcon(this._cat, mood);
-        this._line.text = this._themed ? MOOD_LINES[mood][0] : `System · ${MOOD_LINES[mood][1]}`;
+        this._line.text = this._themed ? moodLine(mood) : `System · ${MOOD_LINES[mood][1]}`;
         if (this._themed) this.set_style(this.get_style().replace(/border-color:[^;]*;/, '') + `border-color: ${MOOD_ACCENT[mood]};`);
         const c = this._cards;
         c.cpu.v.text = `${Math.round(s.cpu)}%`;
@@ -842,6 +852,7 @@ class Extension {
     }
 
     _build() {
+        _friend = this.settings.get_string('friend');
         this._teardown();
         if (this.settings.get_boolean('show-panel')) {
             this._indicator = new Indicator(this);
