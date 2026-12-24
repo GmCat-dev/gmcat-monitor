@@ -132,7 +132,7 @@ public class CatWidget extends AppWidgetProvider {
     /** What a widget shows after Close. */
     static RemoteViews resting(Context c, float w) {
         RemoteViews v = new RemoteViews(c.getPackageName(), Prefs.clearWidget(c) && lightWallpaper(c) ? R.layout.widget_list_dark : R.layout.widget_list);
-        String line = "Closed. Tap to start.";
+        String line = "Stopped. Tap to start.";
         v.setTextViewText(R.id.w_line, line); v.setContentDescription(R.id.w_root, "GmCat Monitor. " + line);
         for (int r : ROWS) v.setViewVisibility(r, View.GONE);
         v.setViewVisibility(R.id.w_cat, Prefs.themed(c) && (w <= 0 || w >= 180) ? View.VISIBLE : View.GONE);

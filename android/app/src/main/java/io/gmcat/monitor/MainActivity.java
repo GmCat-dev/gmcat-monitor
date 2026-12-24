@@ -86,9 +86,9 @@ public class MainActivity extends Activity {
         u.link(g, "Check for updates", "You have version " + BuildInfo.version(this), v -> open("https://apps.gmcat.io/monitor/#android-" + BuildInfo.version(this)));
         u.note("Opens our download page in your browser.");
 
-        g = u.group("Close");
-        u.action(g, "Close GmCat Monitor", null, v -> askClose());
-        u.note("Swiping the app away leaves the widget, wallpaper and notification running. Close stops them all until you open the app again.");
+        g = u.group("Force stop");
+        u.action(g, "Force stop GmCat Monitor", null, v -> askClose());
+        u.note("Swiping the app away leaves the widget, wallpaper and notification running. Force stop ends them all until you open the app again.");
         setContentView(sv);
         Picture.migrate(this); shown();
     }
@@ -126,7 +126,7 @@ public class MainActivity extends Activity {
         CatWidget.reopen(this);
     }
     private void askClose() {
-        u.ask("Close GmCat Monitor?", "The widget, wallpaper and notification stop showing numbers. Your picture and settings stay. Open the app to start again.", "Cancel", "Close", this::close);
+        u.ask("Force stop GmCat Monitor?", "The widget, wallpaper and notification stop showing numbers. Your picture and settings stay. Open the app to start again.", "Cancel", "Force stop", this::close);
     }
     private void close() {
         Prefs.of(this).edit().putBoolean("closed", true).commit();
