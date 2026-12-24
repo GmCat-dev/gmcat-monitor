@@ -1,4 +1,4 @@
-New: choose who sits on your monitor. Sage and Biscuit join GmCat, each with their own six moods and their own words. Pick one in Settings, under Look.
-New on Android: a see-through widget that sits right on your own wallpaper, and a bigger one with every reading.
-New on Android: use your own picture behind the live wallpaper, and move, resize or separate the pieces.
-New on Android: charging speed, battery health, network speed and time since restart, in °C or °F, plus a Check for updates button.
+This one is for Android. Nothing changed on Windows, Mac or Linux, so you can skip it there.
+New on Android: Settings are simpler, in clear groups, and follow your phone's light or dark mode.
+New on Android: a Close button that really stops the app, with its widget, wallpaper and notification, until you open it again.
+New on Android: hide the cat's words and let the picture do the talking.

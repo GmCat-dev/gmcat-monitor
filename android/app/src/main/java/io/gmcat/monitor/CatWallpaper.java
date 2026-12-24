@@ -17,7 +17,7 @@ public class CatWallpaper extends WallpaperService {
         private final Renderer r = new Renderer(CatWallpaper.this);
         private final Background bg = new Background();
         private boolean visible; private long lastWidget;
-        private final Runnable tick = new Runnable() { public void run() { frame(); if (visible) h.postDelayed(this, 2000); } };
+        private final Runnable tick = new Runnable() { public void run() { frame(); if (visible && !Prefs.closed(CatWallpaper.this)) h.postDelayed(this, 2000); } };
 
         @Override public void onVisibilityChanged(boolean v) {
             visible = v; h.removeCallbacks(tick);
@@ -32,7 +32,8 @@ public class CatWallpaper extends WallpaperService {
 
         void frame() {
             Stats s = Stats.get();
-            s.update(CatWallpaper.this);
+            boolean closed = Prefs.closed(CatWallpaper.this); // after Close: only the picture, no numbers, no updates
+            if (!closed) s.update(CatWallpaper.this);
             SurfaceHolder sh = getSurfaceHolder();
             Canvas c = null;
             try {
@@ -43,8 +44,9 @@ public class CatWallpaper extends WallpaperService {
                 bg.draw(CatWallpaper.this, c, w, hh);
                 float dp = getResources().getDisplayMetrics().density;
                 r.clear = Prefs.clearPanel(CatWallpaper.this); r.under = bg.bitmap();
-                r.drawAll(c, r.places(Layout.load(CatWallpaper.this), w, hh, dp), dp, s, s.live);
+                if (!closed) r.drawAll(c, r.places(Layout.load(CatWallpaper.this), w, hh, dp), dp, s, s.live);
             } finally { if (c != null) try { sh.unlockCanvasAndPost(c); } catch (Exception ignored) { } }
+            if (closed) return;
             long now = System.currentTimeMillis();
             if (now - lastWidget > 30000) { lastWidget = now; CatWidget.refreshAll(CatWallpaper.this); }
         }

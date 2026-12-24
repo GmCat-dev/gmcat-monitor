@@ -48,11 +48,13 @@ public final class Renderer {
         return l;
     }
 
+    private boolean says(boolean themed) { return !themed || Prefs.words(ctx); }
+
     /** Panel height for a given width (px), so callers can centre it. */
     public float height(float w, float dp, boolean themed) {
         float u = w / 270;
         int extra = lines().size();
-        return 28 * u + (themed ? 134 * u : 0) + 22 * u + cards().size() * (card(u) + 10 * u) + (extra > 0 ? extras(u, extra) + 10 * u : 0);
+        return 28 * u + (themed ? 134 * u : 0) + (says(themed) ? 22 * u : 0) + cards().size() * (card(u) + 10 * u) + (extra > 0 ? extras(u, extra) + 10 * u : 0);
     }
 
     private static float extras(float u, int n) { return 14 * u + n * 20 * u; }
@@ -61,7 +63,7 @@ public final class Renderer {
     private float pieceHeight(String k, float w) {
         float u = w / 238;
         if (k.equals(Layout.ALL)) return height(w, 1, Prefs.themed(ctx));
-        if (k.equals("cat")) return (Prefs.themed(ctx) ? 174 : 40) * u;
+        if (k.equals("cat")) return (Prefs.themed(ctx) ? (Prefs.words(ctx) ? 174 : 152) : 40) * u;
         if (k.equals("more")) { int n = lines().size(); return n == 0 ? 0 : extras(u, n); }
         return card(u);
     }
@@ -167,7 +169,7 @@ public final class Renderer {
             p.setColor(0x99121216); c.drawRoundRect(box, 14 * u, 14 * u, p);
         }
         face(c, x, y + 14 * u, w, u, themed, mood, 16 * u);
-        float cy = y + (themed ? 180 : 46) * u;
+        float cy = y + (themed ? (says(true) ? 180 : 158) : 46) * u;
         for (String k : cards()) { piece(c, k, x + 16 * u, cy, w - 32 * u, u, themed, s, hist); cy += card(u) + 10 * u; }
         lines(c, x + 16 * u, cy, w - 32 * u, u, themed);
     }
@@ -180,6 +182,7 @@ public final class Renderer {
         if (themed) {
             float cs = 128 * u;
             c.drawBitmap(cat(mood), null, new RectF(x + (w - cs) / 2, cy, x + (w + cs) / 2, cy + cs), bmp);
+            if (!says(true)) return;
             cy += cs + 6 * u;
         }
         p.setTypeface(bold(themed)); p.setColor(0xFFF4F1FF); p.setTextSize(15 * u);

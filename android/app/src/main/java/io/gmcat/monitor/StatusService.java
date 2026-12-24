@@ -31,9 +31,9 @@ public class StatusService extends Service {
         return START_STICKY;
     }
 
-    @Override public void onDestroy() { h.removeCallbacks(tick); super.onDestroy(); }
+    @Override public void onDestroy() { h.removeCallbacks(tick); stopForeground(STOP_FOREGROUND_REMOVE); getSystemService(NotificationManager.class).cancel(1); super.onDestroy(); }
 
-    private void post() { getSystemService(NotificationManager.class).notify(1, build()); if (++n % 6 == 0) CatWidget.refreshAll(this); }
+    private void post() { if (Prefs.closed(this)) return; getSystemService(NotificationManager.class).notify(1, build()); if (++n % 6 == 0) CatWidget.refreshAll(this); }
     private int n;
 
     private Notification build() {
@@ -46,8 +46,8 @@ public class StatusService extends Service {
                 + (s.temp >= 0 ? " · " + s.tempText(this) : "");
         Notification.Builder b = new Notification.Builder(this, CH)
                 .setSmallIcon(R.drawable.ic_stat_cat)
-                .setContentTitle(themed ? MoodKeeper.line(this, mood) : "Status: " + MoodKeeper.word(mood))
-                .setContentText(text)
+                .setContentTitle(!Prefs.words(this) ? text : themed ? MoodKeeper.line(this, mood) : "Status: " + MoodKeeper.word(mood))
+                .setContentText(Prefs.words(this) ? text : null)
                 .setOngoing(true).setOnlyAlertOnce(true).setShowWhen(false)
                 .setContentIntent(PendingIntent.getActivity(this, 0, new Intent(this, MainActivity.class), PendingIntent.FLAG_IMMUTABLE));
         if (themed) b.setLargeIcon(BitmapFactory.decodeResource(getResources(), MoodKeeper.art(this, mood)));

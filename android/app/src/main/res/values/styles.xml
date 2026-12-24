@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The settings screens follow the phone's light or dark mode. Colors match the computer version's Settings. -->
+    <style name="Settings" parent="@android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/bg</item>
+        <item name="android:colorAccent">@color/accent</item>
+    </style>
+    <color name="bg">#F2F0F6</color><color name="card">#FFFFFF</color><color name="ink">#1F1828</color><color name="muted">#5F5670</color>
+    <color name="line">#E2DFE9</color><color name="accent">#5B3F72</color><color name="accent_ink">#FFFFFF</color><color name="soft">#ECE6F3</color>
+</resources>

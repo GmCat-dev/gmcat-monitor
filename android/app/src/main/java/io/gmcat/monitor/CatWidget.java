@@ -30,15 +30,15 @@ import java.util.Map;
 public class CatWidget extends AppWidgetProvider {
     static final String TICK = "io.gmcat.monitor.TICK";
 
-    @Override public void onUpdate(Context c, AppWidgetManager m, int[] ids) { schedule(c); fresh(c); }
+    @Override public void onUpdate(Context c, AppWidgetManager m, int[] ids) { if (Prefs.closed(c)) push(c, m, ids); else { schedule(c); fresh(c); } }
     @Override public void onAppWidgetOptionsChanged(Context c, AppWidgetManager m, int id, Bundle o) { push(c, m, new int[]{id}); }
-    @Override public void onDisabled(Context c) { if (ids(c).length == 0) c.getSystemService(AlarmManager.class).cancel(tick(c)); }
+    @Override public void onDisabled(Context c) { if (ids(c).length == 0) stop(c); }
     @Override public void onDeleted(Context c, int[] ids) {
         android.content.SharedPreferences.Editor e = Prefs.of(c).edit();
         for (int id : ids) e.remove("w" + id);
         e.apply();
     }
-    @Override public void onReceive(Context c, Intent i) { if (TICK.equals(i.getAction())) fresh(c); else super.onReceive(c, i); }
+    @Override public void onReceive(Context c, Intent i) { if (TICK.equals(i.getAction())) { if (Prefs.closed(c)) stop(c); else fresh(c); } else super.onReceive(c, i); }
 
     private static PendingIntent tick(Context c) {
         return PendingIntent.getBroadcast(c, 1, new Intent(c, CatWidget.class).setAction(TICK), PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
@@ -47,6 +47,11 @@ public class CatWidget extends AppWidgetProvider {
     private static void schedule(Context c) {
         c.getSystemService(AlarmManager.class).setInexactRepeating(AlarmManager.ELAPSED_REALTIME, SystemClock.elapsedRealtime() + 60000, 60000, tick(c));
     }
+
+    private static void stop(Context c) { c.getSystemService(AlarmManager.class).cancel(tick(c)); }
+    /** The Close button: no more updates, and the widgets say so instead of showing old numbers. */
+    static void close(Context c) { stop(c); refreshAll(c); }
+    static void reopen(Context c) { if (ids(c).length > 0) schedule(c); refreshAll(c); }
 
     /** New readings, then draw. Network speed needs two readings, so take a second one when Android had closed the app. */
     private void fresh(Context c) {
@@ -84,6 +89,7 @@ public class CatWidget extends AppWidgetProvider {
 
     static void push(Context c, AppWidgetManager m, int[] ids) {
         if (ids.length == 0) return;
+        if (Prefs.closed(c)) { for (int id : ids) m.updateAppWidget(id, resting(c, m.getAppWidgetOptions(id).getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH))); return; }
         if (Stats.get().updatedAt == 0) Stats.get().update(c);
         boolean dark = Prefs.clearWidget(c) && lightWallpaper(c);
         for (int id : ids) {
@@ -123,10 +129,24 @@ public class CatWidget extends AppWidgetProvider {
     private static final int[] NAMES = {R.id.w_n1, R.id.w_n2, R.id.w_n3, R.id.w_n4, R.id.w_n5, R.id.w_n6, R.id.w_n7, R.id.w_n8, R.id.w_n9};
     private static final int[] VALUES = {R.id.w_v1, R.id.w_v2, R.id.w_v3, R.id.w_v4, R.id.w_v5, R.id.w_v6, R.id.w_v7, R.id.w_v8, R.id.w_v9};
 
+    /** What a widget shows after Close. */
+    static RemoteViews resting(Context c, float w) {
+        RemoteViews v = new RemoteViews(c.getPackageName(), Prefs.clearWidget(c) && lightWallpaper(c) ? R.layout.widget_list_dark : R.layout.widget_list);
+        String line = "Closed. Tap to start.";
+        v.setTextViewText(R.id.w_line, line); v.setContentDescription(R.id.w_root, "GmCat Monitor. " + line);
+        for (int r : ROWS) v.setViewVisibility(r, View.GONE);
+        v.setViewVisibility(R.id.w_cat, Prefs.themed(c) && (w <= 0 || w >= 180) ? View.VISIBLE : View.GONE);
+        v.setImageViewResource(R.id.w_cat, MoodKeeper.art(c, "sleepy"));
+        v.setInt(R.id.w_root, "setBackgroundResource", Prefs.clearWidget(c) ? 0 : R.drawable.widget_bg);
+        v.setOnClickPendingIntent(R.id.w_root, open(c));
+        return v;
+    }
+    private static PendingIntent open(Context c) { return PendingIntent.getActivity(c, 0, new Intent(c, MainActivity.class), PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT); }
+
     static RemoteViews build(Context c, float w, float h, boolean dark, List<String> show) {
         Stats s = Stats.get();
         String mood = s.mood.mood;
-        boolean themed = Prefs.themed(c), clear = Prefs.clearWidget(c);
+        boolean themed = Prefs.themed(c), clear = Prefs.clearWidget(c), words = Prefs.words(c);
         List<String[]> all = new ArrayList<>();
         for (String k : show) all.add(s.reading(c, k));
         String line = themed ? MoodKeeper.line(c, mood) : "Phone · " + MoodKeeper.word(mood);
@@ -142,8 +162,8 @@ public class CatWidget extends AppWidgetProvider {
         } else if (h >= 110) {
             v = new RemoteViews(c.getPackageName(), dark ? R.layout.widget_list_dark : R.layout.widget_list);
             float big = Math.max(1, Math.min(1.5f, c.getResources().getConfiguration().fontScale));
-            int fit = Math.max(2, Math.min(ROWS.length, (int) ((h - 20) / (19 * big)) - 1));
-            v.setTextViewText(R.id.w_line, line);
+            int fit = Math.max(2, Math.min(ROWS.length, (int) ((h - 20) / (19 * big)) - (words ? 1 : 0)));
+            v.setTextViewText(R.id.w_line, line); v.setViewVisibility(R.id.w_line, words ? View.VISIBLE : View.GONE);
             v.setViewVisibility(R.id.w_cat, themed && w >= 230 ? View.VISIBLE : View.GONE);
             for (int i = 0; i < ROWS.length; i++) {
                 boolean on = i < fit && i < all.size();
@@ -153,7 +173,7 @@ public class CatWidget extends AppWidgetProvider {
         } else {
             v = new RemoteViews(c.getPackageName(), dark ? R.layout.widget_row_dark : R.layout.widget_row);
             v.setTextViewText(R.id.w_line, line);
-            v.setViewVisibility(R.id.w_line, w >= 180 && h >= 56 ? View.VISIBLE : View.GONE);
+            v.setViewVisibility(R.id.w_line, words && w >= 180 && h >= 56 ? View.VISIBLE : View.GONE);
             v.setViewVisibility(R.id.w_cat, themed && w >= 180 ? View.VISIBLE : View.GONE);
             int columns = w >= 330 ? 4 : w >= 230 ? 3 : 2;
             for (int i = 0; i < 4; i++) {
@@ -169,7 +189,7 @@ public class CatWidget extends AppWidgetProvider {
         StringBuilder say = new StringBuilder(line);
         for (String[] a : all) say.append(", ").append(a[0]).append(' ').append(a[1]);
         v.setContentDescription(R.id.w_root, say);
-        v.setOnClickPendingIntent(R.id.w_root, PendingIntent.getActivity(c, 0, new Intent(c, MainActivity.class), PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT));
+        v.setOnClickPendingIntent(R.id.w_root, open(c));
         return v;
     }
 
