@@ -156,6 +156,8 @@ function buildPrefsWidget() {
     put(page, label('<small>Free and open source. Collects nothing. Only goes online when you check for updates.</small>',
         { use_markup: true, justify: Gtk.Justification.CENTER, xalign: 0.5, margin_top: 14, opacity: 0.75 }));
 
+    // GNOME 42 puts this inside its own scrolling page; a second scroller here stays 560 px tall when the window grows
+    if (GTK4) return page;
     const scroll = new Gtk.ScrolledWindow({ hscrollbar_policy: Gtk.PolicyType.NEVER, min_content_height: 560, min_content_width: 460, visible: true });
     child(scroll, page);
     return scroll;
@@ -302,7 +304,6 @@ function pickDrives(s, parent) {
             const cb = new Gtk.CheckButton({ visible: true, active: ticked.includes(d.id) });
             const lbl = new Gtk.Label({ use_markup: true, xalign: 0, visible: true,
                 label: `<b>${GLib.markup_escape_text(d.name, -1)}</b>${GLib.markup_escape_text(tags, -1)}\n<small>${GLib.markup_escape_text(info + (d.id !== d.name ? ' · ' + d.id : ''), -1)}</small>` });
-            if (GTK4) cb.set_child(lbl); else cb.add(lbl);
             boxes.push([cb, d.id]);
             cb.connect('toggled', () => {
                 const picked = boxes.filter(([b]) => b.active).map(([, id]) => id);
@@ -310,7 +311,14 @@ function pickDrives(s, parent) {
                 note.label = '';
                 s.set_strv('drives', picked);
             });
-            put(listBox, cb);
+            if (GTK4) {   // a GTK 4 tick box can only hold a widget from 4.8 on (Ubuntu 22.04 has 4.6): text goes beside it
+                const line = new Gtk.Box({ spacing: 8 });
+                const tap = new Gtk.GestureClick();
+                tap.connect('released', () => { cb.active = !cb.active; });
+                lbl.add_controller(tap);
+                line.append(cb); line.append(lbl);
+                put(listBox, line);
+            } else { cb.add(lbl); put(listBox, cb); }
         }
     }
     fill();
